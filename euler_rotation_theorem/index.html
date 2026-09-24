@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>欧拉旋转定理 · WebGL 演示</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #171b1c; color: #e9eeeb;
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif; }
+  #app { display: flex; min-height: 100vh; }
+  #canvas-wrap { flex: 1; min-width: 0; height: 100vh; position: relative; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .scene-label { position: absolute; top: 22px; width: 42%; text-align: center;
+    pointer-events: none; font-size: 13px; font-weight: 600; }
+  .scene-label small { display: block; margin-top: 4px; color: #aab9b1; font-weight: 400; }
+  .scene-label.left { left: 4%; color: #ffc172; }
+  .scene-label.right { right: 4%; color: #8dc8ec; }
+  .arc-tag { position: absolute; pointer-events: none; transform: translate(-50%, -50%);
+    white-space: nowrap; padding: 3px 6px; border-radius: 4px;
+    background: #202726e8; font-size: 13px; font-weight: 700;
+    font-variant-numeric: tabular-nums; }
+  #arc-left { color: #ffc172; }
+  #arc-right { color: #91e6c8; }
+  .vector-tag { position: absolute; z-index: 2; transform: translate(-50%, -50%);
+    pointer-events: none; white-space: nowrap; border-radius: 4px; padding: 3px 6px;
+    background: #202726e8; font-size: 11px; font-weight: 650; }
+  .vector-tag.axis-x { color: #ef8580; }
+  .vector-tag.axis-y { color: #83db9e; }
+  .vector-tag.axis-z { color: #86aef0; }
+  #body-axis-tag { color: #ffb667; }
+  #equivalent-axis-tag { color: #91e6c8; }
+  #hint { position: absolute; left: 18px; bottom: 16px; font-size: 12px;
+    color: #aab9b1; pointer-events: none; }
+  #panel { width: 348px; flex-shrink: 0; height: 100vh; overflow-y: auto;
+    background: #22292a; border-left: 1px solid #394442; padding: 20px 22px 28px; }
+  h1 { font-size: 20px; margin: 0 0 3px; font-weight: 600; color: #fff; }
+  .subtitle { font-size: 12px; color: #aab9b1; margin-bottom: 16px; }
+  .theorem-box { border-left: 3px solid #63cbaa; padding: 3px 0 3px 12px;
+    font-size: 13px; line-height: 1.75; color: #d1dad5; margin-bottom: 20px; }
+  .theorem-box b { color: #91e6c8; }
+  .meaning-list { margin: -4px 0 18px; }
+  .meaning-item { display: grid; grid-template-columns: 30px 1fr; gap: 8px; padding: 7px 0;
+    border-bottom: 1px solid #37413f; color: #cbd7d0; font-size: 12px; line-height: 1.6; }
+  .meaning-item:last-child { border-bottom: 0; }
+  .meaning-symbol { color: #91e6c8; font-size: 16px; font-weight: 650; text-align: center; }
+  .meaning-item b { color: #e9eeeb; font-weight: 650; }
+  .section-title { font-size: 12px; color: #b0c0b7; margin: 17px 0 9px; font-weight: 600; }
+  .rot-block { background: #293132; border: 1px solid #3a4848; border-radius: 6px;
+    padding: 9px 12px; margin-bottom: 8px; }
+  .rot-block .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .rot-block .label { font-size: 12.5px; color: #e4eae6; font-weight: 600; }
+  .order { display: flex; align-items: stretch; gap: 5px; margin-bottom: 8px; }
+  .order-step { flex: 1; min-width: 0; border: 1px solid #455551; border-radius: 4px;
+    text-align: center; padding: 6px 2px; color: #c7d2cb; font-size: 11px;
+    font-variant-numeric: tabular-nums; }
+  .order-step.active { border-color: #f3a440; color: #ffc172; background: #3b3023; }
+  .order-arrow { align-self: center; color: #aab9b1; font-size: 13px; }
+  .direction-note { font-size: 11px; line-height: 1.5; color: #afbeb5; margin: 1px 0 10px; }
+  .convention { font-size: 12px; line-height: 1.7; color: #cbd7d0;
+    border-left: 2px solid #6899aa; padding-left: 10px; margin: 12px 0 16px; }
+  .convention strong { color: #a8d8ec; }
+  .formula { font-variant-numeric: tabular-nums; color: #a8d8ec;
+    font-size: 12px; margin-top: 6px; overflow-wrap: anywhere; }
+  select { background: #202728; color: #fff; border: 1px solid #53605d;
+    border-radius: 4px; font-size: 12px; padding: 4px 8px; }
+  input[type="range"] { width: 100%; margin: 7px 0 0; accent-color: #6bc7a7; cursor: pointer; }
+  .angle-readout { font-size: 12px; color: #c3d2ca; text-align: right; font-variant-numeric: tabular-nums; }
+  .result-box { background: #25352f; border: 1px solid #3b6855; border-radius: 6px;
+    padding: 10px 12px; font-size: 12.5px; line-height: 1.8; color: #d4ebdf;
+    margin: 6px 0 14px; font-variant-numeric: tabular-nums; }
+  .result-box b { color: #86e7b7; }
+  #progress-status { font-size: 12px; color: #b8c9c1; margin-bottom: 3px; }
+  .btns { display: flex; gap: 8px; margin: 13px 0 17px; }
+  button { flex: 1; background: #368871; color: #fff; border: none; border-radius: 5px;
+    padding: 9px 10px; font-size: 13px; cursor: pointer; font-weight: 600; }
+  button:hover { background: #46a58b; }
+  button.secondary { background: #3b4645; }
+  button.secondary:hover { background: #52615e; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #a5f0d3; outline-offset: 2px; }
+  .legend { font-size: 11.5px; color: #b8c5be; line-height: 1.9; }
+  .legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  @media (max-width: 760px) {
+    #app { flex-direction: column; }
+    #canvas-wrap { flex: none; width: 100%; height: min(56vh, 480px); min-height: 320px; }
+    #panel { width: 100%; height: auto; overflow: visible; border-left: none; border-top: 1px solid #394442; }
+    .scene-label { top: 12px; font-size: 12px; }
+    .vector-tag.axis-x, .vector-tag.axis-y, .vector-tag.axis-z { display: none !important; }
+    .vector-tag { padding: 2px 4px; font-size: 10px; }
+    #hint { bottom: 10px; left: 12px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="canvas-wrap">
+    <canvas id="glcanvas" aria-label="欧拉旋转定理三维演示"></canvas>
+    <div class="scene-label left">连续旋转<small id="left-caption">初始姿态</small></div>
+    <div class="scene-label right">等价旋转<small id="right-caption">初始姿态</small></div>
+    <div class="arc-tag" id="arc-left"></div>
+    <div class="arc-tag" id="arc-right"></div>
+    <div class="vector-tag axis-x" id="left-axis-x-tag">X_w · 世界轴</div>
+    <div class="vector-tag axis-y" id="left-axis-y-tag">Y_w · 世界轴</div>
+    <div class="vector-tag axis-z" id="left-axis-z-tag">Z_w · 世界轴</div>
+    <div class="vector-tag axis-x" id="right-axis-x-tag">X_w · 世界轴</div>
+    <div class="vector-tag axis-y" id="right-axis-y-tag">Y_w · 世界轴</div>
+    <div class="vector-tag axis-z" id="right-axis-z-tag">Z_w · 世界轴</div>
+    <div class="vector-tag" id="body-axis-tag"></div>
+    <div class="vector-tag" id="equivalent-axis-tag">u_eq · 等效固定轴</div>
+    <div id="hint">拖拽旋转视角 · 滚轮缩放</div>
+  </div>
+  <div id="panel">
+    <h1>欧拉旋转定理</h1>
+    <div class="subtitle">Euler's Rotation Theorem</div>
+    <div class="theorem-box">任意绕定点的<b>多次连续旋转</b>，其合成效果等价于绕<b>某一固定轴</b>转过<b>某一角度</b>的单次旋转。两侧的<b>终点姿态相同</b>，中间路径不必相同。</div>
+    <div class="section-title">怎样理解它的物理意义？</div>
+    <div class="meaning-list">
+      <div class="meaning-item"><span class="meaning-symbol">●</span><div><b>前提是有一个固定点：</b>物体只能改变朝向，不能整体平移。飞机中心就是演示中的固定点。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">↗</span><div><b>总能找到一根等效不动轴：</b>最终旋转时，这条轴上的点不动；其他点在垂直于轴的平面内绕圆弧。绿色箭头就是这根轴。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">≡</span><div><b>等价只针对初态和终态：</b>左侧分三段转、右侧一次转，最后姿态相同；但经过的路径、瞬时角速度、耗时和受力不一定相同。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">!</span><div><b>等效轴不是整个过程的真实转轴：</b>它概括的是合成后的有限旋转，不能据此断言物体在运动过程中始终绕绿色轴转动。</div></div>
+    </div>
+    <div class="convention"><strong>定理不等于欧拉角：</strong>欧拉角用三次指定轴旋转描述姿态；欧拉旋转定理则保证这三次旋转的合成结果一定能改写成一次轴角旋转。<br><strong>为什么常用 ZYX？</strong>在 Z 向上、X 指向机头的约定下，先绕自身 Z 轴改变航向（偏航），再绕转动后的 Y 轴抬头或低头（俯仰），最后绕转动后的 X 轴倾斜机翼（横滚）。这便于按“航向 → 俯仰 → 滚转”描述姿态；它是常用约定，并非唯一正确的顺序。<div class="formula" id="matrix-order"></div>同一矩阵也可解释为绕固定世界轴依次 X → Y → Z；两种轴的定义不能混用。</div>
+    <div class="section-title">机体系旋转：默认 Z → Y → X</div>
+    <div class="order" id="rotation-order" aria-label="旋转执行顺序"></div>
+    <div class="direction-note">后续旋转轴随机体一起转动；从轴的正端看向原点：正角 ↺ 逆时针，负角 ↻ 顺时针。</div>
+    <div id="rot-blocks"></div>
+    <div class="section-title">等价的单次旋转（自动计算）</div>
+    <div class="result-box" id="result-box">—</div>
+    <div class="section-title">演示进度</div>
+    <div id="progress-status" aria-live="polite">准备就绪</div>
+    <input type="range" id="progress" min="0" max="1000" value="0" aria-label="演示进度">
+    <div class="btns">
+      <button id="btn-play">播放演示</button>
+      <button id="btn-reset" class="secondary">重置进度</button>
+    </div>
+    <div class="section-title">图例</div>
+    <div class="legend">
+      <div><span class="dot" style="background:#f3a440"></span>橙色飞机：依次做三次旋转</div>
+      <div><span class="dot" style="background:#5d9fc9"></span>彩色飞机：单次等价旋转</div>
+      <div><span class="dot" style="background:#86e7b7"></span>绿色 u_eq：合成结果对应的等效固定轴</div>
+      <div><span class="dot" style="background:#f3a440"></span>橙色机体系轴：左侧当前这一步实际使用的转轴，会随机体转动</div>
+      <div>红 / 绿 / 蓝 X_w/Y_w/Z_w：固定世界坐标轴（Z 向上）</div>
+    </div>
+  </div>
+</div>
+<script src="mat4.js"></script>
+<script src="geometry.js"></script>
+<script src="main.js"></script>
+<script src="../site-nav.js"></script>
+</body>
+</html>

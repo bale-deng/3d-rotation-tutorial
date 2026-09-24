@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旋转矢量 · WebGL 动画</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #171d1d; color: #e9f0eb;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: flex; min-height: 100vh; }
+  #scene { flex: 1; min-width: 0; height: 100vh; position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .scene-title { position: absolute; top: 22px; width: 44%; text-align: center;
+    pointer-events: none; font-size: 14px; font-weight: 650; }
+  .scene-title small { display: block; margin-top: 5px; font-size: 11px;
+    color: #adbdb7; font-weight: 400; }
+  .scene-title.physical { left: 3%; color: #ffbd6b; }
+  .scene-title.parameter { right: 3%; color: #80d9de; }
+  .tag { position: absolute; z-index: 2; transform: translate(-50%, -50%); pointer-events: none;
+    white-space: nowrap; border-radius: 4px; padding: 4px 6px; background: #20292ae8;
+    color: #9ce8e8; font-weight: 650; font-size: 12px; }
+  .tag.coordinate { padding: 2px 5px; font-size: 11px; font-weight: 600; }
+  .tag.axis-x { color: #e9867f; }
+  .tag.axis-y { color: #7ed59c; }
+  .tag.axis-z { color: #84abed; }
+  .tag.rotation-axis { color: #8de1b4; }
+  .tag.rotated-vector { color: #ffb96f; }
+  #scene-hint { position: absolute; left: 18px; bottom: 16px; color: #9facaa;
+    font-size: 12px; pointer-events: none; }
+  #panel { width: 362px; flex: none; height: 100vh; overflow-y: auto; padding: 22px 23px 32px;
+    border-left: 1px solid #3b4846; background: #222a29; }
+  h1 { margin: 0 0 3px; font-size: 21px; font-weight: 650; }
+  .subtitle { margin: 0 0 17px; color: #aabcb5; font-size: 12px; }
+  .definition { margin: 0 0 19px; padding: 4px 0 4px 12px; border-left: 3px solid #71d4d3;
+    color: #dae7e1; font-size: 13px; line-height: 1.75; }
+  .definition strong { color: #96e7e6; }
+  .meaning-list { margin: -4px 0 18px; }
+  .meaning-item { display: grid; grid-template-columns: 30px 1fr; gap: 8px; padding: 7px 0;
+    border-bottom: 1px solid #37433f; color: #cbd9d2; font-size: 12px; line-height: 1.6; }
+  .meaning-item:last-child { border-bottom: 0; }
+  .meaning-symbol { color: #8fe1df; font: 650 14px Georgia, serif; text-align: center; }
+  .meaning-item b { color: #e9f0eb; font-weight: 650; }
+  .section { margin: 18px 0 9px; color: #aec5bc; font-size: 12px; font-weight: 650; }
+  select { width: 100%; border: 1px solid #526764; border-radius: 5px; padding: 8px 9px;
+    background: #293633; color: #f0f5f2; font-size: 13px; }
+  .axis-inputs { display: flex; gap: 9px; margin: 11px 0 2px; }
+  .axis-inputs label { flex: 1; min-width: 0; color: #bdd0c5; font-size: 12px; }
+  .axis-inputs input { display: block; width: 100%; margin-top: 6px; background: #192322;
+    color: #e9f0eb; border: 1px solid #526764; border-radius: 4px; padding: 6px 5px;
+    font: inherit; font-variant-numeric: tabular-nums; }
+  .axis-inputs input:disabled { opacity: .55; }
+  .hint { color: #a5b8af; font-size: 11px; line-height: 1.5; margin: 6px 0; }
+  .angle-head { display: flex; justify-content: space-between; align-items: baseline;
+    gap: 8px; font-size: 13px; }
+  .angle-head output { color: #a2e8e6; font-variant-numeric: tabular-nums; font-weight: 650; }
+  input[type="range"] { width: 100%; margin: 10px 0 2px; accent-color: #78d1cb; cursor: pointer; }
+  .tick-row { display: flex; justify-content: space-between; color: #9db2aa;
+    font-size: 11px; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 8px; margin: 13px 0; }
+  button { flex: 1; border: 0; border-radius: 5px; background: #328779; color: #fff;
+    padding: 9px 8px; font-size: 13px; font-weight: 650; cursor: pointer; }
+  button:hover { background: #46a597; }
+  button.secondary { background: #40504c; }
+  button.secondary:hover { background: #52655e; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #a8eeea; outline-offset: 2px; }
+  .readout { background: #273833; border: 1px solid #436a60; border-radius: 6px;
+    padding: 10px 12px; font-size: 12px; line-height: 1.8; font-variant-numeric: tabular-nums; }
+  .readout div { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; }
+  .readout span { color: #bacdc2; flex: none; }
+  .readout strong { color: #a8e8db; text-align: right; overflow-wrap: anywhere; font-weight: 600; }
+  .note { font-size: 12px; line-height: 1.7; color: #c7d7cf; margin: 12px 0; }
+  .formula { background: #2c3332; border-left: 2px solid #e2a15b;
+    font-size: 12px; line-height: 1.8; padding: 8px 10px; overflow-wrap: anywhere; }
+  .formula b { color: #ffbe78; }
+  .legend { font-size: 11px; line-height: 1.9; color: #b8cbc1; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+  @media (max-width: 760px) {
+    #app { flex-direction: column; }
+    #scene { flex: none; width: 100%; height: min(58vh, 480px); min-height: 320px; }
+    #panel { width: 100%; height: auto; overflow: visible; border-left: 0; border-top: 1px solid #3b4846; }
+    .scene-title { top: 12px; font-size: 12px; }
+    .tag.coordinate { display: none !important; }
+    #scene-hint { left: 12px; bottom: 10px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+    <canvas id="glcanvas" aria-label="旋转矢量与三维旋转的 WebGL 动画"></canvas>
+    <div class="scene-title physical">物理空间<small>绕 u 轴转动</small></div>
+    <div class="scene-title parameter">旋转矢量空间<small>r 的长度代表角度</small></div>
+    <div class="tag coordinate axis-x" id="left-axis-x-tag">X_w / v · 世界 X 轴与初始向量</div>
+    <div class="tag coordinate axis-y" id="left-axis-y-tag">Y_w · 世界 Y 轴</div>
+    <div class="tag coordinate axis-z" id="left-axis-z-tag">Z_w · 世界 Z 轴</div>
+    <div class="tag coordinate axis-x" id="right-axis-x-tag">r_x · 参数轴</div>
+    <div class="tag coordinate axis-y" id="right-axis-y-tag">r_y · 参数轴</div>
+    <div class="tag coordinate axis-z" id="right-axis-z-tag">r_z · 参数轴</div>
+    <div class="tag rotation-axis" id="axis-u-tag">u · 单位转轴</div>
+    <div class="tag rotated-vector" id="rotated-vector-tag">v′ · 旋转后</div>
+    <div class="tag" id="vector-tag"></div>
+    <div id="scene-hint">拖拽旋转视角 · 滚轮缩放</div>
+  </div>
+  <div id="panel">
+    <h1>旋转矢量</h1>
+    <p class="subtitle">Rotation vector · axis-angle</p>
+    <p class="definition">用单位轴 <strong>u</strong> 和角度 <strong>θ</strong> 描述一次旋转；相乘得到 <strong>r = θu</strong>。右侧箭头的方向就是 u，长度对应 θ（弧度）。左侧物体按同一个 r 旋转。</p>
+
+    <div class="section">三个量的物理意义</div>
+    <div class="meaning-list">
+      <div class="meaning-item"><span class="meaning-symbol">u</span><div><b>转轴方向：</b>把它想成穿过刚体的转轴或铰链。位于这条轴上的点保持不动，其余点绕轴画圆。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">θ</span><div><b>转过多少：</b>它不是移动距离，而是绕轴扫过的角度。离轴距离为 ρ 的点会走过长度约为 ρ|θ| 的圆弧。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">r</span><div><b>把轴与角压成一根矢量：</b>r 的方向给出转轴，长度 ‖r‖ 给出角度。右侧箭头存在于“旋转参数空间”，不是物体上的力或位移。</div></div>
+    </div>
+    <p class="note"><b>注意：</b>它虽然叫“矢量”，两次有限旋转通常不能直接用 r₁ + r₂ 合成；旋转顺序会影响结果。</p>
+
+    <div class="section">旋转轴 u</div>
+    <select id="axis-preset" aria-label="旋转轴预设">
+      <option value="oblique">斜轴 (1, 0.7, -0.8)</option>
+      <option value="x">X 轴 (1, 0, 0)</option>
+      <option value="y">Y 轴 (0, 1, 0)</option>
+      <option value="z">Z 轴 (0, 0, 1)</option>
+      <option value="custom">自定义轴</option>
+    </select>
+    <div class="axis-inputs">
+      <label>X <input id="axis-x" type="number" min="-1" max="1" step="0.1" value="1" aria-label="转轴 X 分量"></label>
+      <label>Y <input id="axis-y" type="number" min="-1" max="1" step="0.1" value="0.7" aria-label="转轴 Y 分量"></label>
+      <label>Z <input id="axis-z" type="number" min="-1" max="1" step="0.1" value="-0.8" aria-label="转轴 Z 分量"></label>
+    </div>
+    <p class="hint" id="axis-hint">输入的三个分量会归一化为单位向量。</p>
+
+    <div class="section">目标旋转角 θ</div>
+    <div class="angle-head"><span>角度</span><output id="target-angle">120°</output></div>
+    <input id="angle" type="range" min="0" max="360" value="120" step="1" aria-label="目标旋转角度">
+    <div class="tick-row"><span>0°</span><span>180° · π</span><span>360° · 2π</span></div>
+
+    <div class="section">动画进度</div>
+    <div class="angle-head"><span id="progress-label">当前 120°</span><output id="progress-percent">100%</output></div>
+    <input id="progress" type="range" min="0" max="1000" value="1000" aria-label="动画进度">
+    <div class="actions">
+      <button id="play">播放动画</button>
+      <button id="reset" class="secondary">回到起点</button>
+    </div>
+
+    <div class="section">当前数学量</div>
+    <div class="readout" aria-live="polite">
+      <div><span>单位轴 u</span><strong id="axis-value"></strong></div>
+      <div><span>角度 θ</span><strong id="theta-value"></strong></div>
+      <div><span>旋转矢量 r = θu</span><strong id="vector-value"></strong></div>
+      <div><span>长度 ‖r‖</span><strong id="length-value"></strong></div>
+      <div><span>测试向量 v′</span><strong id="rotated-value"></strong></div>
+    </div>
+    <p class="note" id="period-note"></p>
+    <div class="formula"><b>Rodrigues 公式</b><br>v′ = v cos θ + (u × v) sin θ + u(u · v)(1 − cos θ)<br>这里取 v = (1, 0, 0)，左侧橙色箭头是旋转后的 v′。</div>
+    <div class="section">图例</div>
+    <div class="legend">
+      <div><span class="dot" style="background:#e7a35d"></span>橙色 v′：测试向量 v 旋转后的方向</div>
+      <div><span class="dot" style="background:#9da9a3"></span>灰色 v：初始测试向量，恰好沿世界 +X</div>
+      <div><span class="dot" style="background:#81d4d3"></span>青色 r = θu：旋转参数，不是空间位移；虚线球壳为 ‖r‖ = π</div>
+      <div><span class="dot" style="background:#87dcb0"></span>绿色 u：物理空间中的单位旋转轴</div>
+      <div>左侧 X_w/Y_w/Z_w 是世界坐标轴；右侧 r_x/r_y/r_z 是旋转矢量参数轴。</div>
+    </div>
+  </div>
+</div>
+<script src="mat4.js"></script>
+<script src="geometry.js"></script>
+<script src="main.js"></script>
+<script src="../site-nav.js"></script>
+</body>
+</html>

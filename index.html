@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三维旋转交互教程</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color-scheme: dark; --bg: #151b1a; --panel: #202927; --line: #394945;
+    --text: #e9f1ed; --muted: #9fb2aa; --teal: #78d7cc; --orange: #efad61; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 18% 5%, #2d58502e, transparent 32%),
+      radial-gradient(circle at 83% 20%, #79542b20, transparent 28%); }
+  .shell { position: relative; width: min(1160px, calc(100% - 38px)); margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    height: 68px; border-bottom: 1px solid var(--line); }
+  .brand { color: #eef6f2; font-size: 14px; font-weight: 700; letter-spacing: .04em; }
+  .brand span { margin-right: 8px; color: var(--teal); font: 700 12px ui-monospace, monospace; }
+  header nav { display: flex; align-items: center; gap: 18px; }
+  header a { color: #afc1b9; text-decoration: none; font-size: 12px; }
+  header a:hover { color: #e8f3ee; }
+  .nav-action { padding: 8px 12px; border: 1px solid #57978c; border-radius: 5px; color: #9ce6dc; }
+  .hero { display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: 50px;
+    min-height: 520px; padding: 62px 0 54px; }
+  .eyebrow { margin: 0 0 13px; color: var(--teal); font: 650 12px ui-monospace, monospace;
+    letter-spacing: .13em; text-transform: uppercase; }
+  h1 { max-width: 650px; margin: 0; font-size: clamp(37px, 5vw, 64px); line-height: 1.08;
+    font-weight: 700; letter-spacing: -.045em; }
+  h1 em { color: var(--teal); font-style: normal; }
+  .lead { max-width: 620px; margin: 22px 0 0; color: #b6c7bf; font-size: 15px; line-height: 1.85; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 15px; border-radius: 6px;
+    background: #338d80; color: #fff; text-decoration: none; font-size: 13px; font-weight: 650; }
+  .button:hover { background: #48a598; }
+  .button.secondary { border: 1px solid #4a5c56; background: #27322f; color: #d6e2dc; }
+  .hero-visual { position: relative; min-height: 380px; border: 1px solid var(--line); border-radius: 13px;
+    overflow: hidden; background: linear-gradient(145deg, #202a28, #18201e); box-shadow: 0 25px 70px #050a0838; }
+  .hero-visual::after { content: "同一旋转 · 三种表示"; position: absolute; left: 18px; bottom: 15px;
+    color: #91a79e; font: 11px ui-monospace, monospace; }
+  .hero-visual svg { width: 100%; height: 100%; min-height: 380px; }
+  .visual-card { position: absolute; padding: 7px 9px; border: 1px solid #486059; border-radius: 5px;
+    background: #1d2724e8; color: #d8e6df; font: 11px/1.4 ui-monospace, monospace; }
+  .visual-card.matrix { top: 22px; right: 20px; color: #7edbe0; }
+  .visual-card.vector { top: 91px; left: 19px; color: #91e2c4; }
+  .visual-card.quaternion { right: 19px; bottom: 55px; color: #ffbd72; }
+  section { padding: 58px 0; }
+  .section-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+  h2 { margin: 0; font-size: 25px; letter-spacing: -.02em; }
+  .section-head p { max-width: 480px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+  .path { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+  .card { position: relative; min-height: 198px; padding: 18px; border: 1px solid var(--line);
+    border-radius: 8px; background: #202826; color: var(--text); text-decoration: none;
+    transition: transform .18s, border-color .18s, background .18s; overflow: hidden; }
+  .card:hover { transform: translateY(-3px); border-color: #63998f; background: #24302d; }
+  .card::after { content: "→"; position: absolute; right: 17px; bottom: 15px; color: #6dbbae; font-size: 18px; }
+  .card-number { color: #71d2c5; font: 650 11px ui-monospace, monospace; }
+  .card h3 { margin: 18px 0 7px; font-size: 18px; }
+  .card p { margin: 0; color: #a9bbb3; font-size: 12px; line-height: 1.65; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 13px; padding-right: 24px; }
+  .tag { padding: 3px 6px; border-radius: 3px; background: #2e3a36; color: #9fc9bf; font-size: 9px; }
+  .card.featured { grid-column: span 2; min-height: 218px; border-color: #507a72;
+    background: linear-gradient(120deg, #253b36, #202826); }
+  .card.featured h3 { color: #9ae4da; font-size: 21px; }
+  .compare { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #1e2624; }
+  table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 13px 15px; border-bottom: 1px solid #33413d; text-align: left; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { color: #83d9ce; font-weight: 650; } td { color: #b7c7c0; line-height: 1.55; }
+  td:first-child { color: #f0c17d; font-weight: 650; white-space: nowrap; }
+  .route { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 20px;
+    border: 1px solid var(--line); border-radius: 8px; background: #1e2624; }
+  .route-step { position: relative; padding: 10px 18px; }
+  .route-step:not(:last-child)::after { content: "→"; position: absolute; right: -5px; top: 21px; color: #59736b; }
+  .route-step b { display: block; color: #dce7e2; font-size: 13px; }
+  .route-step span { display: block; margin-top: 5px; color: #91a69d; font-size: 10px; line-height: 1.5; }
+  footer { display: flex; justify-content: space-between; gap: 20px; padding: 24px 0 32px;
+    border-top: 1px solid var(--line); color: #7f968d; font-size: 10px; }
+  @media (max-width: 850px) {
+    .hero { grid-template-columns: 1fr; gap: 30px; }
+    .hero-visual { min-height: 330px; }
+    .hero-visual svg { min-height: 330px; }
+    .path { grid-template-columns: 1fr 1fr; }
+    .route { grid-template-columns: 1fr 1fr; }
+    .route-step:nth-child(2)::after { display: none; }
+  }
+  @media (max-width: 560px) {
+    .shell { width: min(100% - 26px, 1160px); }
+    header nav a:not(.nav-action) { display: none; }
+    .hero { min-height: auto; padding-top: 45px; }
+    .path { grid-template-columns: 1fr; }
+    .card.featured { grid-column: auto; }
+    .section-head { align-items: start; flex-direction: column; }
+    .route { grid-template-columns: 1fr; }
+    .route-step:not(:last-child)::after { content: "↓"; top: auto; right: 20px; bottom: -7px; display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand"><span>SO(3)</span>三维旋转交互教程</div>
+    <nav><a href="#path">课程目录</a><a href="#compare">表示对比</a>
+      <a class="nav-action" href="rotation_representations/">打开交互总览 →</a></nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Interactive rotation course</p>
+        <h1>从几何旋转到<em>姿态表示</em></h1>
+        <p class="lead">用同一套交互模型理解旋转矩阵、旋转矢量、单位四元数和欧拉角。每个专题都把物理运动、参数空间和数值限制放在一起展示。</p>
+        <div class="hero-actions">
+          <a class="button" href="rotation_representations/">先看三种表示总览 <span>→</span></a>
+          <a class="button secondary" href="euler_rotation_theorem/">从欧拉旋转定理开始</a>
+        </div>
+      </div>
+      <div class="hero-visual" aria-label="旋转轴、旋转矩阵基轴和四元数轨迹示意图">
+        <svg viewBox="0 0 500 400" role="img">
+          <defs>
+            <marker id="arrow-red" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#e97c74"/></marker>
+            <marker id="arrow-green" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#70d294"/></marker>
+            <marker id="arrow-blue" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#79a8ef"/></marker>
+          </defs>
+          <g stroke="#34453f" stroke-width="1">
+            <path d="M56 320L244 220L444 307M89 340L276 238M131 359L313 259M183 375L354 280"/>
+            <path d="M56 320L183 375M101 296L228 352M148 271L276 328M197 245L322 304M244 220L368 280M294 241L414 256"/>
+          </g>
+          <g transform="translate(247 223)">
+            <ellipse rx="135" ry="68" transform="rotate(-20)" fill="none" stroke="#5d9c90" stroke-dasharray="6 6"/>
+            <path d="M-80 20L88-35" stroke="#e97c74" stroke-width="4" marker-end="url(#arrow-red)"/>
+            <path d="M-22 60L33-94" stroke="#70d294" stroke-width="4" marker-end="url(#arrow-green)"/>
+            <path d="M-30 38L-78-76" stroke="#79a8ef" stroke-width="4" marker-end="url(#arrow-blue)"/>
+            <path d="M-52 24L60 4L81 21L-38 43Z" fill="#367f9b" opacity=".88"/>
+            <path d="M-4 30L-12-36L16-47L29 25Z" fill="#b84d4a" opacity=".9"/>
+            <circle r="6" fill="#dce9e3"/>
+          </g>
+          <text x="348" y="181" fill="#e97c74" font-size="11">r₁ = Reₓ</text>
+          <text x="286" y="117" fill="#70d294" font-size="11">r₂ = Reᵧ</text>
+          <text x="130" y="139" fill="#79a8ef" font-size="11">r₃ = Re_z</text>
+        </svg>
+        <div class="visual-card matrix">R ∈ SO(3)<br>det R = 1</div>
+        <div class="visual-card vector">r = θu<br>‖r‖ ≤ π</div>
+        <div class="visual-card quaternion">q = (w, s)<br>q ≡ −q</div>
+      </div>
+    </div>
+
+    <section id="path">
+      <div class="section-head"><h2>课程目录</h2><p>建议先看总览建立整体印象，再进入各表示方法。每个页面都可以通过左上角课程目录切换。</p></div>
+      <div class="path">
+        <a class="card featured" href="rotation_representations/"><span class="card-number">01 · OVERVIEW</span><h3>旋转表示总览</h3>
+          <p>把同一个物理姿态、旋转矩阵基轴、旋转矢量 π 主值球和四元数双覆盖放进同一页面，并对照欧拉角万向锁。</p>
+          <div class="tags"><span class="tag">万向锁</span><span class="tag">π 分支</span><span class="tag">q / −q</span><span class="tag">实时转换</span></div></a>
+        <a class="card" href="euler_rotation_theorem/"><span class="card-number">02 · GEOMETRY</span><h3>欧拉旋转定理</h3>
+          <p>理解任意绕原点的三维旋转，都等价于绕某一根固定轴旋转一次。</p><div class="tags"><span class="tag">定轴旋转</span><span class="tag">特征轴</span></div></a>
+        <a class="card" href="rotation_matrix/"><span class="card-number">03 · MATRIX</span><h3>旋转矩阵</h3>
+          <p>观察矩阵三列的几何含义、正交约束、行列式以及旋转次序为何不可交换。</p><div class="tags"><span class="tag">SO(3)</span><span class="tag">基向量</span><span class="tag">乘法次序</span></div></a>
+        <a class="card" href="rotation_vector/"><span class="card-number">04 · LIE ALGEBRA</span><h3>旋转矢量</h3>
+          <p>用方向表示转轴、长度表示角度，并观察 π 主值球边界上的不连续性。</p><div class="tags"><span class="tag">轴角</span><span class="tag">Rodrigues</span><span class="tag">指数映射</span></div></a>
+        <a class="card" href="unit_quaternion/"><span class="card-number">05 · QUATERNION</span><h3>单位四元数</h3>
+          <p>理解半角编码、四元数夹乘、单位约束和 q 与 −q 的双覆盖关系。</p><div class="tags"><span class="tag">S³</span><span class="tag">半角</span><span class="tag">双覆盖</span></div></a>
+        <a class="card" href="euler_angles/"><span class="card-number">06 · EULER ANGLES</span><h3>欧拉角与万向锁</h3>
+          <p>区分内禀与外禀旋转，观察 Z–Y′–X″ 次序以及 pitch=±90° 时的秩亏。</p><div class="tags"><span class="tag">yaw / pitch / roll</span><span class="tag">24 种约定</span><span class="tag">奇异性</span></div></a>
+      </div>
+    </section>
+
+    <section id="compare">
+      <div class="section-head"><h2>四种表示怎样分工</h2><p>它们描述的是同一个旋转，但参数空间、约束和适用任务不同。</p></div>
+      <div class="compare"><table>
+        <thead><tr><th>表示</th><th>参数</th><th>主要优点</th><th>需要注意</th><th>常见用途</th></tr></thead>
+        <tbody>
+          <tr><td>旋转矩阵</td><td>9 个数，6 个约束</td><td>直接作用于向量；没有姿态奇异点</td><td>参数冗余；数值积分后需要重新正交化</td><td>坐标变换、批量旋转向量</td></tr>
+          <tr><td>旋转矢量</td><td>3 个数</td><td>紧凑；小扰动和优化表达自然</td><td>π 处存在主值分支；2π 处指数映射退化</td><td>李代数、误差状态、非线性优化</td></tr>
+          <tr><td>单位四元数</td><td>4 个数，1 个约束</td><td>积分和插值平滑；没有万向锁</td><td>q 与 −q 等价；必须保持单位长度</td><td>姿态状态、SLERP、实时估计</td></tr>
+          <tr><td>欧拉角</td><td>3 个数</td><td>含义直观；便于显示和人工输入</td><td>依赖旋转次序；存在万向锁</td><td>界面显示、机械限位、指令输入</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>建议学习路线</h2><p>先建立几何图像，再理解参数化，最后比较奇异性和工程取舍。</p></div>
+      <div class="route">
+        <div class="route-step"><b>1 · 几何本质</b><span>欧拉旋转定理与固定旋转轴</span></div>
+        <div class="route-step"><b>2 · 线性作用</b><span>矩阵列向量和坐标变换</span></div>
+        <div class="route-step"><b>3 · 紧凑参数</b><span>旋转矢量和单位四元数</span></div>
+        <div class="route-step"><b>4 · 对比限制</b><span>万向锁、π 分支和双覆盖</span></div>
+      </div>
+    </section>
+  </main>
+  <footer><span>三维旋转交互教程 · 静态 WebGL 多页面站点</span><span>拖拽场景旋转视角 · 滚轮缩放</span></footer>
+</div>
+</body>
+</html>

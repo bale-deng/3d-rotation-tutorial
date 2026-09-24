@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三维旋转矩阵 · WebGL 动画</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #171d1d; color: #e9f0eb;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: flex; min-height: 100vh; }
+  #scene { flex: 1; min-width: 0; height: 100vh; position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .scene-title { position: absolute; top: 22px; width: 44%; text-align: center;
+    pointer-events: none; font-size: 14px; font-weight: 650; }
+  .scene-title small { display: block; margin-top: 5px; color: #a9bab4; font-size: 11px; font-weight: 400; }
+  .scene-title.matrix { left: 3%; color: #8edbd8; }
+  .scene-title.order { right: 3%; color: #ffbd6b; }
+  .scene-tag { position: absolute; transform: translate(-50%, -50%); pointer-events: none;
+    white-space: nowrap; border-radius: 4px; padding: 4px 6px; background: #20292ae8;
+    font-size: 12px; font-weight: 650; }
+  #vector-tag { color: #ffd08c; }
+  #order-a-tag { color: #ffbd6b; }
+  #order-b-tag { color: #83dfe3; }
+  .scene-tag.coordinate { padding: 2px 5px; font-size: 11px; font-weight: 600; }
+  .scene-tag.axis-x { color: #ef8580; }
+  .scene-tag.axis-y { color: #83db9e; }
+  .scene-tag.axis-z { color: #86aef0; }
+  #rotation-axis-tag { color: #91e2c4; }
+  #input-vector-tag { color: #aebbb6; }
+  #scene-hint { position: absolute; left: 18px; bottom: 16px; color: #9facaa;
+    font-size: 12px; pointer-events: none; }
+  #panel { width: 390px; flex: none; height: 100vh; overflow-y: auto; padding: 22px 23px 34px;
+    border-left: 1px solid #3b4846; background: #222a29; }
+  h1 { margin: 0 0 3px; font-size: 21px; font-weight: 650; }
+  .subtitle { margin: 0 0 17px; color: #aabcb5; font-size: 12px; }
+  .definition { margin: 0 0 18px; padding: 4px 0 4px 12px; border-left: 3px solid #71d4d3;
+    color: #dae7e1; font-size: 13px; line-height: 1.72; }
+  .definition strong { color: #96e7e6; }
+  .section { margin: 18px 0 9px; color: #aec5bc; font-size: 12px; font-weight: 650; }
+  select { width: 100%; border: 1px solid #526764; border-radius: 5px; padding: 8px 9px;
+    background: #293633; color: #f0f5f2; font-size: 13px; }
+  .axis-inputs { display: flex; gap: 9px; margin: 10px 0 2px; }
+  .axis-inputs label { flex: 1; min-width: 0; color: #bdd0c5; font-size: 12px; }
+  .axis-inputs input { display: block; width: 100%; margin-top: 5px; background: #192322;
+    color: #e9f0eb; border: 1px solid #526764; border-radius: 4px; padding: 6px 5px;
+    font: inherit; font-variant-numeric: tabular-nums; }
+  .axis-inputs input:disabled { opacity: .55; }
+  .hint { margin: 6px 0; color: #a5b8af; font-size: 11px; line-height: 1.5; }
+  .slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+  .slider-head output { color: #a2e8e6; font-variant-numeric: tabular-nums; font-weight: 650; }
+  input[type="range"] { width: 100%; margin: 9px 0 2px; accent-color: #78d1cb; cursor: pointer; }
+  .tick-row { display: flex; justify-content: space-between; color: #9db2aa;
+    font-size: 11px; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 8px; margin: 12px 0; }
+  button { flex: 1; border: 0; border-radius: 5px; background: #328779; color: #fff;
+    padding: 9px 8px; font-size: 13px; font-weight: 650; cursor: pointer; }
+  button:hover { background: #46a597; }
+  button.secondary { background: #40504c; }
+  button.secondary:hover { background: #52655e; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #a8eeea; outline-offset: 2px; }
+  .matrix-wrap { display: flex; align-items: center; gap: 7px; }
+  .matrix-name { color: #dfe9e4; font: 600 15px Georgia, serif; white-space: nowrap; }
+  .matrix { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 9px;
+    width: 100%; padding: 7px 11px; font: 12px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-variant-numeric: tabular-nums; text-align: right; }
+  .matrix::before, .matrix::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px;
+    border-top: 1px solid #91aaa1; border-bottom: 1px solid #91aaa1; }
+  .matrix::before { left: 0; border-left: 1px solid #91aaa1; }
+  .matrix::after { right: 0; border-right: 1px solid #91aaa1; }
+  .matrix span:nth-child(3n+1) { color: #ef8580; }
+  .matrix span:nth-child(3n+2) { color: #83db9e; }
+  .matrix span:nth-child(3n) { color: #86aef0; }
+  .column-meanings { margin-top: 10px; font-size: 12px; line-height: 1.55; }
+  .column-meaning { display: grid; grid-template-columns: 16px 1fr; gap: 7px; padding: 6px 0;
+    border-bottom: 1px solid #37433f; }
+  .column-meaning:last-child { border-bottom: 0; }
+  .column-mark { width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; }
+  .column-meaning b { font-weight: 650; }
+  .column-meaning code { display: block; margin-top: 2px; color: #b8cbc2;
+    font-size: 11px; font-variant-numeric: tabular-nums; }
+  .column-combination { margin: 7px 0 0; padding: 7px 9px; background: #2c3332;
+    color: #cbd9d2; font-size: 11px; line-height: 1.6; }
+  .column-combination strong { color: #f1c181; }
+  .checks { margin-top: 9px; padding: 8px 10px; border: 1px solid #42675e; border-radius: 6px;
+    background: #273833; color: #c3d5cd; font-size: 11px; line-height: 1.75; font-variant-numeric: tabular-nums; }
+  .checks b { color: #9ce4cf; font-weight: 650; }
+  .formula { margin-top: 9px; padding: 8px 10px; background: #2c3332; border-left: 2px solid #e2a15b;
+    color: #d7e1dc; font-size: 12px; line-height: 1.72; overflow-wrap: anywhere; }
+  .formula b { color: #ffbe78; }
+  .skew { margin: 7px 0 0; color: #aee2d7; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-variant-numeric: tabular-nums; white-space: pre; }
+  .order-box { padding: 9px 11px; border-radius: 6px; background: #313533; color: #d8e2dd;
+    font-size: 12px; line-height: 1.7; }
+  .order-box b { color: #ffbf72; }
+  .order-box .cyan { color: #8de2e1; }
+  .difference { margin-top: 5px; color: #b5c9c0; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 11px; line-height: 1.9; color: #b8cbc1; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+  @media (max-width: 780px) {
+    #app { flex-direction: column; }
+    #scene { flex: none; width: 100%; height: min(58vh, 500px); min-height: 330px; }
+    #panel { width: 100%; height: auto; overflow: visible; border-left: 0; border-top: 1px solid #3b4846; }
+    .scene-title { top: 12px; font-size: 12px; }
+    .scene-tag.coordinate, #input-vector-tag { display: none !important; }
+    .scene-tag { padding: 2px 4px; font-size: 10px; }
+    #scene-hint { left: 12px; bottom: 10px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+    <canvas id="glcanvas" aria-label="三维旋转矩阵、基向量与旋转次序演示"></canvas>
+    <div class="scene-title matrix">矩阵的三列<small>R e₁、R e₂、R e₃ 是旋转后的三根基轴</small></div>
+    <div class="scene-title order">乘法不交换<small>先 X 后 Y 与先 Y 后 X 的终点不同</small></div>
+    <div class="scene-tag coordinate axis-x" id="world-x-tag">X_w · 世界轴</div>
+    <div class="scene-tag coordinate axis-y" id="world-y-tag">Y_w · 世界轴</div>
+    <div class="scene-tag coordinate axis-z" id="world-z-tag">Z_w · 世界轴</div>
+    <div class="scene-tag axis-x" id="basis-x-tag">r₁ = R eₓ · 机体 X</div>
+    <div class="scene-tag axis-y" id="basis-y-tag">r₂ = R eᵧ · 机体 Y</div>
+    <div class="scene-tag axis-z" id="basis-z-tag">r₃ = R e_z · 机体 Z</div>
+    <div class="scene-tag" id="rotation-axis-tag">u · 旋转轴</div>
+    <div class="scene-tag" id="input-vector-tag">v · 输入</div>
+    <div class="scene-tag" id="vector-tag">v′ = Rv · 输出</div>
+    <div class="scene-tag" id="order-a-tag">RyRx</div>
+    <div class="scene-tag" id="order-b-tag">RxRy</div>
+    <div id="scene-hint">拖拽旋转视角 · 滚轮缩放</div>
+  </div>
+  <aside id="panel">
+    <h1>三维旋转矩阵</h1>
+    <p class="subtitle">Rotation matrix · SO(3)</p>
+    <p class="definition"><strong>v′ = Rv</strong>。R 的三列就是原始单位基向量 e₁、e₂、e₃ 旋转后的坐标。它们长度为 1、两两垂直，且 det(R) = 1，因此 R ∈ SO(3)。</p>
+
+    <div class="section">由旋转矢量构造 R</div>
+    <select id="axis-preset" aria-label="旋转轴预设">
+      <option value="oblique">斜轴 (1, 0.7, −0.8)</option>
+      <option value="x">X 轴 (1, 0, 0)</option>
+      <option value="y">Y 轴 (0, 1, 0)</option>
+      <option value="z">Z 轴 (0, 0, 1)</option>
+      <option value="custom">自定义轴</option>
+    </select>
+    <div class="axis-inputs">
+      <label>X <input id="axis-x" type="number" step="0.1" value="1" aria-label="转轴 X 分量"></label>
+      <label>Y <input id="axis-y" type="number" step="0.1" value="0.7" aria-label="转轴 Y 分量"></label>
+      <label>Z <input id="axis-z" type="number" step="0.1" value="-0.8" aria-label="转轴 Z 分量"></label>
+    </div>
+    <p class="hint" id="axis-hint">输入的三个分量会归一化为单位向量 u。</p>
+    <div class="slider-head"><span>目标角 θ</span><output id="angle-value">70°</output></div>
+    <input id="angle" type="range" min="-180" max="180" value="70" step="1" aria-label="旋转角">
+    <div class="tick-row"><span>−180°</span><span>0°</span><span>+180°</span></div>
+    <div class="slider-head" style="margin-top:12px"><span>动画进度</span><output id="progress-value">100%</output></div>
+    <input id="progress" type="range" min="0" max="1000" value="1000" aria-label="动画进度">
+    <div class="actions">
+      <button id="play">播放动画</button>
+      <button id="reset" class="secondary">回到起点</button>
+    </div>
+
+    <div class="section">当前旋转矩阵</div>
+    <div class="matrix-wrap"><span class="matrix-name">R =</span><div class="matrix" id="matrix" aria-live="polite"></div></div>
+    <div class="column-meanings" aria-label="旋转矩阵三个列向量的物理意义">
+      <div class="column-meaning">
+        <span class="column-mark" style="background:#ea7770"></span>
+        <div><b style="color:#ef8580">第 1 列 r₁ = R eₓ</b>：物体自身 X 轴旋转后，在世界坐标系中指向哪里。图中对应红色箭头。<code id="column-x-value"></code></div>
+      </div>
+      <div class="column-meaning">
+        <span class="column-mark" style="background:#72d394"></span>
+        <div><b style="color:#83db9e">第 2 列 r₂ = R eᵧ</b>：物体自身 Y 轴旋转后，在世界坐标系中指向哪里。图中对应绿色箭头。<code id="column-y-value"></code></div>
+      </div>
+      <div class="column-meaning">
+        <span class="column-mark" style="background:#78a4ed"></span>
+        <div><b style="color:#86aef0">第 3 列 r₃ = R e_z</b>：物体自身 Z 轴旋转后，在世界坐标系中指向哪里。图中对应蓝色箭头。<code id="column-z-value"></code></div>
+      </div>
+    </div>
+    <p class="column-combination"><strong>合起来看：</strong>若 v = (vₓ, vᵧ, v_z)，那么 Rv = vₓr₁ + vᵧr₂ + v_zr₃。也就是按 v 的三个分量，把旋转后的三根基轴做线性组合。</p>
+    <div class="checks" id="checks"></div>
+
+    <div class="formula">
+      <b>Rodrigues 矩阵公式</b><br>
+      R = I + sinθ [u]× + (1 − cosθ) [u]×²
+      <div id="rotation-vector-value" class="hint"></div>
+      <div class="skew" id="skew"></div>
+      [u]×v = u × v
+    </div>
+    <div class="formula"><b>指数矩阵</b><br>
+      R = exp([r]×)，[r]× = θ[u]×，r = θu<br>
+      exp(A) = I + A + A²/2! + A³/3! + ···
+    </div>
+
+    <div class="section">为什么顺序不能交换？</div>
+    <div class="slider-head"><span>X 轴旋转 α</span><output id="alpha-value">55°</output></div>
+    <input id="alpha" type="range" min="-180" max="180" value="55" step="1" aria-label="X 轴旋转角">
+    <div class="slider-head"><span>Y 轴旋转 β</span><output id="beta-value">40°</output></div>
+    <input id="beta" type="range" min="-180" max="180" value="40" step="1" aria-label="Y 轴旋转角">
+    <div class="order-box" id="order-box"></div>
+
+    <div class="section">图例</div>
+    <div class="legend">
+      <div><span class="dot" style="background:#ea7770"></span>红色：R 的第 1 列，旋转后的 X 基轴</div>
+      <div><span class="dot" style="background:#72d394"></span>绿色：R 的第 2 列，旋转后的 Y 基轴</div>
+      <div><span class="dot" style="background:#78a4ed"></span>蓝色：R 的第 3 列，旋转后的 Z 基轴</div>
+      <div><span class="dot" style="background:#f2aa59"></span>橙色 / 青色：两种旋转顺序作用于机头后的结果</div>
+      <div><span class="dot" style="background:#91e2c4"></span>浅绿色 u：构造 R 所用的单位旋转轴</div>
+      <div>灰色 X_w/Y_w/Z_w 是固定世界坐标轴；r₁/r₂/r₃ 是随 R 转动的机体基轴。</div>
+      <div>灰色 v 是输入向量，黄色 v′ = Rv 是矩阵作用后的输出向量。</div>
+    </div>
+  </aside>
+</div>
+<script src="../rotation_vector/mat4.js"></script>
+<script src="../rotation_vector/geometry.js"></script>
+<script src="main.js"></script>
+<script src="../site-nav.js"></script>
+</body>
+</html>

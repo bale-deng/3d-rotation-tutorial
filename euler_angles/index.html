@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>欧拉角与万向锁 · WebGL 演示</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #171d1d; color: #e9f0eb;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: flex; min-height: 100vh; }
+  #scene { position: relative; flex: 1; min-width: 0; height: 100vh; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .scene-title { position: absolute; top: 21px; width: 44%; text-align: center;
+    pointer-events: none; font-size: 14px; font-weight: 650; }
+  .scene-title small { display: block; margin-top: 5px; color: #a9bab4; font-size: 11px; font-weight: 400; }
+  .scene-title.steps { left: 3%; color: #ffbd6b; }
+  .scene-title.lock { right: 3%; color: #81dfe0; }
+  .tag { position: absolute; z-index: 2; transform: translate(-50%, -50%); pointer-events: none;
+    white-space: nowrap; border-radius: 4px; padding: 3px 6px; background: #20292ae8;
+    font-size: 11px; font-weight: 650; }
+  .tag.x { color: #ef8580; }
+  .tag.y { color: #83db9e; }
+  .tag.z { color: #86aef0; }
+  .tag.current { color: #ffc070; }
+  .tag.yaw { color: #f2b45f; }
+  .tag.roll { color: #75dcdf; }
+  #scene-hint { position: absolute; left: 18px; bottom: 16px; color: #9facaa;
+    font-size: 12px; pointer-events: none; }
+  #panel { width: 408px; flex: none; height: 100vh; overflow-y: auto; padding: 22px 24px 36px;
+    border-left: 1px solid #3b4846; background: #222a29; }
+  h1 { margin: 0 0 3px; font-size: 21px; font-weight: 650; }
+  .subtitle { margin: 0 0 17px; color: #aabcb5; font-size: 12px; }
+  .definition { margin: 0 0 17px; padding: 4px 0 4px 12px; border-left: 3px solid #71d4d3;
+    color: #dae7e1; font-size: 13px; line-height: 1.72; }
+  .definition strong { color: #96e7e6; }
+  .key-answer { margin: 0 0 15px; padding: 9px 11px; border-left: 3px solid #e2a15b;
+    background: #2d3331; color: #dbe4df; font-size: 12px; line-height: 1.72; }
+  .key-answer b { color: #ffc27d; }
+  .section { margin: 18px 0 9px; color: #aec5bc; font-size: 12px; font-weight: 650; }
+  .convention-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 14px; }
+  .convention-card { padding: 8px 9px; background: #293331; border: 1px solid #3c4b47;
+    color: #cbd9d2; font-size: 11px; line-height: 1.55; }
+  .convention-card b { display: block; color: #e8efeb; font-size: 12px; }
+  .convention-card strong { color: #9ce4dd; }
+  .formula { margin: 8px 0; padding: 8px 10px; background: #2c3332; border-left: 2px solid #e2a15b;
+    color: #d7e1dc; font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
+  .formula b { color: #ffbe78; }
+  .formula code { color: #aee2d7; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .matrix-formulas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .matrix-formulas code { display: block; padding: 7px 5px; background: #27302f; color: #bfe5dc;
+    font-size: 10px; line-height: 1.45; white-space: pre; text-align: center; }
+  .slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    margin-top: 9px; font-size: 12px; }
+  .slider-head output { color: #a2e8e6; font-variant-numeric: tabular-nums; font-weight: 650; }
+  input[type="range"] { width: 100%; margin: 7px 0 1px; accent-color: #78d1cb; cursor: pointer; }
+  .axis-purpose { color: #aebfb7; font-size: 11px; line-height: 1.55; }
+  .preset-row, .actions { display: flex; gap: 7px; margin: 11px 0; }
+  button { flex: 1; min-width: 0; border: 0; border-radius: 5px; padding: 8px 6px;
+    background: #40504c; color: #f4f8f6; font-size: 11px; font-weight: 650; cursor: pointer; }
+  button:hover { background: #52655e; }
+  button.primary { background: #328779; }
+  button.primary:hover { background: #46a597; }
+  button.lock { background: #855e2f; }
+  button.lock:hover { background: #a27439; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #a8eeea; outline-offset: 2px; }
+  .stage-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 9px 0; }
+  .stage { padding: 6px 4px; border: 1px solid #465450; border-radius: 4px; text-align: center;
+    color: #acbdb5; font-size: 10px; }
+  .stage.active { border-color: #dfa253; background: #3a3025; color: #ffd08e; }
+  .status { padding: 9px 10px; border: 1px solid #45665e; border-radius: 6px;
+    background: #273633; font-size: 11px; line-height: 1.7; }
+  .status.locked { border-color: #b07c3d; background: #3a3024; }
+  .status b { color: #9ce4d1; }
+  .status.locked b { color: #ffc273; }
+  .readout { margin-top: 9px; padding: 8px 10px; background: #273330;
+    font-size: 11px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+  .readout-row { display: grid; grid-template-columns: 115px 1fr; gap: 7px; }
+  .readout-row span { color: #aebfb7; }
+  .readout-row strong { color: #aee2d7; text-align: right; overflow-wrap: anywhere; }
+  .matrix-wrap { display: flex; align-items: center; gap: 7px; margin-top: 9px; }
+  .matrix-name { font: 600 15px Georgia, serif; }
+  .matrix { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 8px;
+    flex: 1; padding: 6px 11px; font: 11px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+    text-align: right; font-variant-numeric: tabular-nums; }
+  .matrix::before, .matrix::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px;
+    border-top: 1px solid #91aaa1; border-bottom: 1px solid #91aaa1; }
+  .matrix::before { left: 0; border-left: 1px solid #91aaa1; }
+  .matrix::after { right: 0; border-right: 1px solid #91aaa1; }
+  .matrix span:nth-child(3n+1) { color: #ef8580; }
+  .matrix span:nth-child(3n+2) { color: #83db9e; }
+  .matrix span:nth-child(3n) { color: #86aef0; }
+  .warning-list { margin: 8px 0 0; padding: 0; list-style: none; color: #cbd9d2;
+    font-size: 12px; line-height: 1.65; }
+  .warning-list li { padding: 7px 0; border-bottom: 1px solid #37433f; }
+  .warning-list b { color: #e9f0eb; }
+  .legend { color: #b8cbc1; font-size: 11px; line-height: 1.9; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+  @media (max-width: 800px) {
+    #app { flex-direction: column; }
+    #scene { flex: none; width: 100%; height: min(58vh, 500px); min-height: 340px; }
+    #panel { width: 100%; height: auto; overflow: visible; border-left: 0; border-top: 1px solid #3b4846; }
+    .scene-title { top: 11px; font-size: 12px; }
+    .tag.secondary { display: none !important; }
+    .tag { padding: 2px 4px; font-size: 10px; }
+    #scene-hint { left: 11px; bottom: 9px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+    <canvas id="glcanvas" aria-label="体坐标系 Z-Y-X 欧拉角与万向锁 WebGL 演示"></canvas>
+    <div class="scene-title steps">体坐标系 Z–Y′–X″<small>左：依次执行 yaw → pitch → roll</small></div>
+    <div class="scene-title lock">万向锁检测<small>右：姿态 A 与等价参数姿态 B</small></div>
+    <div class="tag x secondary" id="body-x-tag">X_b · roll</div>
+    <div class="tag y secondary" id="body-y-tag">Y_b · pitch</div>
+    <div class="tag z secondary" id="body-z-tag">Z_b · yaw</div>
+    <div class="tag current" id="current-axis-tag"></div>
+    <div class="tag yaw" id="yaw-axis-tag">Z_w · yaw 第一轴</div>
+    <div class="tag roll" id="roll-axis-tag">X″_b · roll 第三轴</div>
+    <div class="tag current" id="pose-a-tag">姿态 A</div>
+    <div class="tag roll" id="pose-b-tag">姿态 B</div>
+    <div id="scene-hint">拖拽旋转视角 · 滚轮缩放</div>
+  </div>
+
+  <aside id="panel">
+    <h1>欧拉角与万向锁</h1>
+    <p class="subtitle">Euler angles · intrinsic Z–Y′–X″</p>
+    <p class="definition">欧拉角把一个三维姿态写成三次有顺序的轴旋转。本页采用<strong>体坐标系 Z–Y′–X″</strong>：先绕当前 Z 轴做 yaw，再绕已经转动的 Y′ 轴做 pitch，最后绕再次转动的 X″ 轴做 roll。</p>
+
+    <div class="section">为什么会有 24 种定义？</div>
+    <div class="convention-grid">
+      <div class="convention-card"><b>12 种轴顺序</b><strong>6</strong> 种 Tait–Bryan 顺序（三轴各不相同）和 <strong>6</strong> 种 proper Euler 顺序（第一轴与第三轴相同）。</div>
+      <div class="convention-card"><b>× 2 种参考轴</b><strong>intrinsic</strong> 绕随物体转动的轴；<strong>extrinsic</strong> 绕固定世界轴。因此共 24 种约定。</div>
+    </div>
+    <div class="key-answer"><b>使用欧拉角必须同时写明：</b>轴顺序、intrinsic/extrinsic、主动旋转还是被动坐标变换、角度正方向与取值范围。只写“yaw/pitch/roll”仍可能不完整。</div>
+
+    <div class="section">当前采用的矩阵约定</div>
+    <div class="formula"><b>列向量、主动旋转、内禀 Z–Y′–X″</b><br>
+      <code>R = Rz(ψ) Ry(θ) Rx(φ)</code><br>
+      ψ = yaw，θ = pitch，φ = roll。姿态矩阵按 <code>R ← R R_axis</code> 右乘累计；该乘积表示依次绕自身 Z、Y′、X″ 旋转。</div>
+    <div class="matrix-formulas" aria-label="三个基本旋转矩阵">
+      <code>Rx(φ)
+1  0   0
+0  cφ −sφ
+0  sφ  cφ</code>
+      <code>Ry(θ)
+cθ 0 sθ
+ 0 1  0
+−sθ 0 cθ</code>
+      <code>Rz(ψ)
+cψ −sψ 0
+sψ  cψ 0
+ 0   0  1</code>
+    </div>
+
+    <div class="section">交互参数</div>
+    <div class="slider-head"><span>yaw ψ · 绕 Z</span><output id="yaw-value">+35°</output></div>
+    <input id="yaw" type="range" min="-180" max="180" value="35" step="1" aria-label="yaw 航向角">
+    <div class="slider-head"><span>pitch θ · 绕 Y′</span><output id="pitch-value">+90°</output></div>
+    <input id="pitch" type="range" min="-90" max="90" value="90" step="1" aria-label="pitch 俯仰角">
+    <div class="slider-head"><span>roll φ · 绕 X″</span><output id="roll-value">−25°</output></div>
+    <input id="roll" type="range" min="-180" max="180" value="-25" step="1" aria-label="roll 横滚角">
+    <div class="axis-purpose">正角按右手定则。滑动 pitch 接近 ±90°，观察右侧两根转轴逐渐共线以及两个不同欧拉角三元组产生相同姿态。</div>
+    <div class="preset-row">
+      <button id="normal">普通姿态</button>
+      <button id="lock-positive" class="lock">锁定 +90°</button>
+      <button id="lock-negative" class="lock">锁定 −90°</button>
+    </div>
+
+    <div class="section">三步旋转进度</div>
+    <div class="stage-strip">
+      <div class="stage" id="stage-yaw">① Z · yaw</div>
+      <div class="stage" id="stage-pitch">② Y′ · pitch</div>
+      <div class="stage" id="stage-roll">③ X″ · roll</div>
+    </div>
+    <div class="slider-head"><span id="progress-label">完整姿态</span><output id="progress-value">100%</output></div>
+    <input id="progress" type="range" min="0" max="1000" value="1000" aria-label="三步旋转动画进度">
+    <div class="actions">
+      <button id="play" class="primary">播放三步旋转</button>
+      <button id="reset">回到初始姿态</button>
+    </div>
+
+    <div class="section">万向锁状态</div>
+    <div class="status" id="lock-status" aria-live="polite"></div>
+    <div class="readout">
+      <div class="readout-row"><span>yaw 第一轴</span><strong>Z_w = (0, 0, 1)</strong></div>
+      <div class="readout-row"><span>roll 第三轴 X″</span><strong id="roll-axis-value"></strong></div>
+      <div class="readout-row"><span>轴线对齐程度</span><strong id="axis-alignment"></strong></div>
+      <div class="readout-row"><span>速率映射 det J</span><strong id="jacobian-det"></strong></div>
+      <div class="readout-row"><span>A/B 矩阵差</span><strong id="matrix-difference"></strong></div>
+    </div>
+    <div class="matrix-wrap"><span class="matrix-name">R =</span><div class="matrix" id="matrix"></div></div>
+
+    <div class="formula"><b>为什么 pitch = +90° 会锁住？</b><br>
+      此时 <code>X″_b = −Z_w</code>，第三步 roll 轴与第一步 yaw 轴反向共线。矩阵只保留组合量 <code>ψ − φ</code>；同时给 ψ、φ 增加相同角度不会改变最终姿态。pitch = −90° 时两轴同向共线，保留的是 <code>ψ + φ</code>。</div>
+    <div class="key-answer"><b>丢失的是参数化的一维，不是刚体真的少了一种转法。</b>姿态空间仍然有三个自由度，但在锁点处，yaw 和 roll 对姿态的局部影响变成同一个方向，欧拉角速度到角速度的映射矩阵秩下降。</div>
+
+    <div class="section">周期性与另一组等价参数</div>
+    <div class="formula">除每个角的 2π 周期外，ZYX 还满足：<br>
+      <code>(ψ, θ, φ) ≡ (ψ + π, π − θ, φ + π)</code><br>
+      实际使用通常取 ψ、φ ∈ (−π, π]，θ ∈ [−π/2, π/2]，但在 θ = ±π/2 处仍无法得到唯一的 yaw/roll。</div>
+
+    <div class="section">两个主要限制</div>
+    <ul class="warning-list">
+      <li><b>不唯一和跳变：</b>角度有周期，且同一姿态可能对应多组三元组；跨分支时数值会突然跳变。</li>
+      <li><b>奇异性：</b>接近万向锁时，从姿态变化反求 yaw/roll 变化会变得病态，导数和协方差可能被严重放大。</li>
+      <li><b>实践建议：</b>欧拉角适合显示和人工输入；姿态积分、插值及滤波内部通常使用旋转矩阵或单位四元数。</li>
+    </ul>
+
+    <div class="section">图例</div>
+    <div class="legend">
+      <div><span class="dot" style="background:#ea7770"></span>红/绿/蓝：当前机体 X_b/Y_b/Z_b 三轴</div>
+      <div><span class="dot" style="background:#f2b45f"></span>橙色：第一步固定世界轴 Z_w（yaw）</div>
+      <div><span class="dot" style="background:#69d5d2"></span>青色：第三步机体轴 X″_b（roll）</div>
+      <div><span class="dot" style="background:#f2aa59"></span>右侧橙色姿态 A：当前 ψ、θ、φ</div>
+      <div><span class="dot" style="background:#69cbd2"></span>右侧青色姿态 B：改变 yaw/roll 后的比较姿态</div>
+    </div>
+  </aside>
+</div>
+<script src="../rotation_vector/mat4.js"></script>
+<script src="../rotation_vector/geometry.js"></script>
+<script src="main.js"></script>
+<script src="../site-nav.js"></script>
+</body>
+</html>

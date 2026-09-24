@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三维旋转的三种表示 · 交互总览</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #171d1d; color: #e9f0eb;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: flex; min-height: 100vh; }
+  #scene { flex: 1; min-width: 0; height: 100vh; position: sticky; top: 0; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .quadrant-title { position: absolute; width: 50%; text-align: center; pointer-events: none;
+    color: #a9bab4; font-size: 10px; line-height: 1.45; }
+  .quadrant-title b { display: block; margin-bottom: 2px; font-size: 13px; }
+  .quadrant-title.pose { left: 0; top: 16px; } .quadrant-title.pose b { color: #ffbd6b; }
+  .quadrant-title.matrix-view { left: 50%; top: 16px; } .quadrant-title.matrix-view b { color: #78d9dd; }
+  .quadrant-title.rotvec-view { left: 0; top: calc(50% + 14px); } .quadrant-title.rotvec-view b { color: #91e2c4; }
+  .quadrant-title.quaternion-view { left: 50%; top: calc(50% + 14px); } .quadrant-title.quaternion-view b { color: #ff9f68; }
+  .quadrant-status { position: absolute; width: 46%; padding: 4px 7px; border-radius: 4px;
+    background: #202928e8; color: #c5d4ce; text-align: center; pointer-events: none;
+    font: 10px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .quadrant-status.pose { left: 2%; top: calc(50% - 43px); }
+  .quadrant-status.matrix-view { left: 52%; top: calc(50% - 43px); }
+  .quadrant-status.rotvec-view { left: 2%; bottom: 13px; }
+  .quadrant-status.quaternion-view { left: 52%; bottom: 13px; }
+  .scene-divider { position: absolute; pointer-events: none; background: #3b4846; opacity: .8; }
+  .scene-divider.vertical { top: 0; bottom: 0; left: 50%; width: 1px; }
+  .scene-divider.horizontal { left: 0; right: 0; top: 50%; height: 1px; }
+  #panel { width: 500px; flex: none; height: 100vh; overflow-y: auto; padding: 22px 24px 36px;
+    border-left: 1px solid #3b4846; background: #222a29; }
+  h1 { margin: 0 0 3px; font-size: 22px; font-weight: 650; }
+  .subtitle { margin: 0 0 17px; color: #aabcb5; font-size: 12px; }
+  .definition { margin: 0 0 17px; padding: 5px 0 5px 12px; border-left: 3px solid #71d4d3;
+    color: #dae7e1; font-size: 13px; line-height: 1.72; }
+  .definition strong { color: #96e7e6; }
+  .section { margin: 19px 0 9px; color: #aec5bc; font-size: 12px; font-weight: 650;
+    letter-spacing: .03em; }
+  select { width: 100%; border: 1px solid #526764; border-radius: 5px; padding: 8px 9px;
+    background: #293633; color: #f0f5f2; font-size: 13px; }
+  .axis-inputs { display: flex; gap: 9px; margin: 10px 0 2px; }
+  .axis-inputs label { flex: 1; min-width: 0; color: #bdd0c5; font-size: 12px; }
+  .axis-inputs input { display: block; width: 100%; margin-top: 5px; background: #192322;
+    color: #e9f0eb; border: 1px solid #526764; border-radius: 4px; padding: 6px 5px;
+    font: inherit; font-variant-numeric: tabular-nums; }
+  .axis-inputs input:disabled { opacity: .55; }
+  .hint { margin: 6px 0; color: #a5b8af; font-size: 11px; line-height: 1.55; }
+  .slider-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .slider-head output { color: #a2e8e6; font-variant-numeric: tabular-nums; font-weight: 650; }
+  input[type="range"] { width: 100%; margin: 9px 0 2px; accent-color: #78d1cb; cursor: pointer; }
+  .tick-row { display: flex; justify-content: space-between; color: #9db2aa;
+    font-size: 11px; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 8px; margin: 12px 0 2px; }
+  button { flex: 1; border: 0; border-radius: 5px; background: #328779; color: #fff;
+    padding: 9px 8px; font-size: 13px; font-weight: 650; cursor: pointer; }
+  button:hover { background: #46a597; } button.secondary { background: #40504c; }
+  button.secondary:hover { background: #52655e; }
+  .scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .scenario-grid button { min-height: 47px; padding: 7px; background: #384844; font-size: 12px; line-height: 1.35; }
+  .scenario-grid button.active { background: #2e8d7e; box-shadow: inset 0 0 0 1px #83d9ce; }
+  .scenario-description { margin: 8px 0 11px; padding: 8px 10px; border-radius: 6px;
+    background: #2c3332; color: #cbd9d2; font-size: 11px; line-height: 1.6; }
+  .control-group[hidden] { display: none; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #a8eeea; outline-offset: 2px; }
+  .cards { display: grid; gap: 9px; }
+  .card { padding: 11px 12px; border: 1px solid #3d4a47; border-radius: 7px; background: #29312f; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+  .card-head b { color: #f0f5f2; font-size: 14px; } .card-head span { color: #9eb3aa; font-size: 10px; }
+  .value { color: #b8e7da; font: 12px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .matrix-wrap { display: flex; align-items: center; gap: 8px; }
+  .matrix-name { color: #dfe9e4; font: 600 15px Georgia, serif; }
+  .matrix { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 10px;
+    flex: 1; padding: 6px 11px; font: 11px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-variant-numeric: tabular-nums; text-align: right; }
+  .matrix::before, .matrix::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px;
+    border-top: 1px solid #91aaa1; border-bottom: 1px solid #91aaa1; }
+  .matrix::before { left: 0; border-left: 1px solid #91aaa1; }
+  .matrix::after { right: 0; border-right: 1px solid #91aaa1; }
+  .properties { margin-top: 7px; color: #a9bdb4; font-size: 11px; line-height: 1.55; }
+  .warning { margin-top: 8px; padding: 7px 9px; border-radius: 5px; background: #3a3428;
+    color: #e8c887; font-size: 11px; line-height: 1.55; }
+  .ok { background: #273833; color: #9ce4cf; }
+  .pipeline { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: 6px; }
+  .pipeline-box { display: grid; place-items: center; padding: 9px 5px; border-radius: 6px;
+    background: #2d3734; color: #dbe7e1; font-size: 11px; text-align: center; line-height: 1.5; }
+  .pipeline-box b { display: block; color: #92e0d9; font-size: 13px; }
+  .pipeline-arrow { align-self: center; color: #e4ae68; }
+  .formula { margin-top: 8px; padding: 8px 10px; background: #2c3332; border-left: 2px solid #e2a15b;
+    color: #d7e1dc; font-size: 11px; line-height: 1.72; overflow-wrap: anywhere; }
+  .formula b { color: #ffbe78; }
+  .consistency { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .metric { padding: 8px 10px; border-radius: 6px; background: #273833; color: #bad0c6;
+    font-size: 11px; line-height: 1.55; }
+  .metric b { display: block; color: #9ce4cf; font: 650 13px ui-monospace, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; line-height: 1.45; }
+  th, td { padding: 7px 6px; border-bottom: 1px solid #3b4743; text-align: left; vertical-align: top; }
+  th { color: #9ce0d4; font-weight: 650; } td:first-child { color: #e8c17c; white-space: nowrap; }
+  .links { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .links a { padding: 9px 10px; border: 1px solid #46625b; border-radius: 6px; color: #a8e7df;
+    text-decoration: none; background: #293633; font-size: 12px; }
+  .links a:hover { background: #33443f; }
+  @media (max-width: 860px) {
+    #app { flex-direction: column; }
+    #scene { position: relative; flex: none; width: 100%; height: min(58vh, 520px); min-height: 340px; }
+    #panel { width: 100%; height: auto; overflow: visible; border-left: 0; border-top: 1px solid #3b4846; }
+    #scene { height: min(72vh, 650px); min-height: 500px; }
+    .quadrant-title { font-size: 8px; }
+    .quadrant-title b { font-size: 10px; }
+    .quadrant-status { font-size: 8px; }
+  }
+  @media (max-width: 480px) {
+    #panel { padding: 19px 16px 30px; }
+    .pipeline { grid-template-columns: 1fr; }
+    .pipeline-arrow { transform: rotate(90deg); justify-self: center; }
+    .consistency, .links { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="scene">
+    <canvas id="glcanvas" aria-label="旋转姿态、旋转矩阵、旋转矢量和四元数特性对照"></canvas>
+    <div class="quadrant-title pose"><b>同一个物理姿态</b>蓝色 Z<sub>w</sub>：yaw 轴 · 橙色 X″<sub>b</sub>：roll 轴</div>
+    <div class="quadrant-title matrix-view"><b>旋转矩阵 R</b>红 r₁ = Reₓ · 绿 r₂ = Reᵧ · 蓝 r₃ = Re_z</div>
+    <div class="quadrant-title rotvec-view"><b>旋转矢量 r = θu</b>绿色 r 在半径 π 的主值球内 · 对径点等价</div>
+    <div class="quadrant-title quaternion-view"><b>单位四元数 q</b>横轴 w · 纵轴 ‖s‖ · 橙 q 与青 −q 位于对径点</div>
+    <div class="quadrant-status pose" id="pose-status"></div>
+    <div class="quadrant-status matrix-view" id="matrix-status"></div>
+    <div class="quadrant-status rotvec-view" id="rotvec-status"></div>
+    <div class="quadrant-status quaternion-view" id="quaternion-status"></div>
+    <div class="scene-divider vertical"></div><div class="scene-divider horizontal"></div>
+  </main>
+
+  <aside id="panel">
+    <h1>三维旋转的三种表示</h1>
+    <p class="subtitle">Rotation matrix · Rotation vector · Unit quaternion</p>
+    <p class="definition">上方先看<strong>同一个物理姿态</strong>，其余三个窗口分别展示表示本身的结构。切到万向锁时，欧拉角的两个转轴重合，但 R、r、q 依然能表示这个姿态；切到另外两个场景可观察旋转矢量的 π 分支和四元数的双覆盖。</p>
+
+    <div class="section">选择要观察的现象</div>
+    <div class="scenario-grid">
+      <button data-mode="lock" class="active">欧拉角万向锁<br>pitch → 90°</button>
+      <button data-mode="rotvec">旋转矢量分支<br>θ 穿过 180°</button>
+      <button data-mode="quaternion">四元数双覆盖<br>θ 转满 360°</button>
+      <button data-mode="regular">常规轴角旋转<br>自由调节 u、θ</button>
+    </div>
+    <div class="scenario-description" id="scenario-description"></div>
+
+    <div class="control-group" id="axis-controls" hidden>
+    <select id="axis-preset" aria-label="旋转轴预设">
+      <option value="oblique">斜轴 (1, 0.7, −0.8)</option>
+      <option value="x">X 轴 (1, 0, 0)</option>
+      <option value="y">Y 轴 (0, 1, 0)</option>
+      <option value="z">Z 轴 (0, 0, 1)</option>
+      <option value="custom">自定义轴</option>
+    </select>
+    <div class="axis-inputs">
+      <label>X <input id="axis-x" type="number" step="0.1" value="1" aria-label="转轴 X 分量"></label>
+      <label>Y <input id="axis-y" type="number" step="0.1" value="0.7" aria-label="转轴 Y 分量"></label>
+      <label>Z <input id="axis-z" type="number" step="0.1" value="-0.8" aria-label="转轴 Z 分量"></label>
+    </div>
+    <p class="hint" id="axis-hint">输入向量会自动归一化为单位转轴 u。</p>
+    <div class="slider-head"><span>物理旋转角 θ</span><output id="angle-value">70°</output></div>
+    <input id="angle" type="range" min="0" max="360" value="70" step="1" aria-label="物理旋转角">
+    <div class="tick-row"><span>0°</span><span>180° · 分支边界</span><span>360°</span></div>
+    </div>
+    <div class="slider-head" style="margin-top:12px"><span>演示进度</span><output id="progress-value">100%</output></div>
+    <input id="progress" type="range" min="0" max="1000" value="1000" aria-label="动画进度">
+    <div class="actions">
+      <button id="play">播放动画</button>
+      <button id="reset" class="secondary">回到起点</button>
+    </div>
+    <div class="formula" id="phenomenon-status"></div>
+
+    <div class="section">同一姿态的实时数值</div>
+    <div class="cards">
+      <article class="card">
+        <div class="card-head"><b>旋转矩阵 R</b><span>9 个数 · 6 个约束 · 无姿态奇异点</span></div>
+        <div class="matrix-wrap"><span class="matrix-name">R =</span><div class="matrix" id="matrix"></div></div>
+        <div class="properties" id="matrix-property"></div>
+      </article>
+      <article class="card">
+        <div class="card-head"><b>旋转矢量 r = θu</b><span>3 个数 · 最紧凑 · π 处分支</span></div>
+        <div class="value" id="rotvec-value"></div>
+        <div class="properties" id="rotvec-property"></div>
+        <div class="warning" id="rotvec-warning"></div>
+      </article>
+      <article class="card">
+        <div class="card-head"><b>单位四元数 q = (w, x, y, z)</b><span>4 个数 · 1 个约束 · 双覆盖</span></div>
+        <div class="value" id="quaternion-value"></div>
+        <div class="properties" id="quaternion-property"></div>
+        <div class="warning ok" id="quaternion-note"></div>
+      </article>
+    </div>
+
+    <div class="section">转换链</div>
+    <div class="pipeline">
+      <div class="pipeline-box"><span><b>r = θu</b>旋转矢量</span></div><span class="pipeline-arrow">→</span>
+      <div class="pipeline-box"><span><b>q</b>单位四元数</span></div><span class="pipeline-arrow">→</span>
+      <div class="pipeline-box"><span><b>R</b>旋转矩阵</span></div>
+    </div>
+    <div class="formula"><b>旋转矢量 → 四元数</b><br>q = [cos(θ/2), u sin(θ/2)]</div>
+    <div class="formula"><b>旋转矢量 → 旋转矩阵</b><br>R = I + sinθ [u]× + (1 − cosθ)[u]×²</div>
+    <div class="formula"><b>四元数 → 旋转矩阵</b><br>R(q) 中每个元素都是 w、x、y、z 的二次式；q 与 −q 得到相同的 R。</div>
+
+    <div class="section">三条路径必须得到同一结果</div>
+    <p class="hint">固定输入向量 v = (1, 0.35, −0.2)，分别用三种表示旋转。误差应接近浮点计算精度。</p>
+    <div class="value" id="vector-results"></div>
+    <div class="consistency">
+      <div class="metric">矩阵 vs Rodrigues<b id="error-matrix-vector">0.000e+0</b></div>
+      <div class="metric">矩阵 vs 四元数<b id="error-matrix-quaternion">0.000e+0</b></div>
+    </div>
+
+    <div class="section">工程上怎样选择</div>
+    <table>
+      <thead><tr><th>表示</th><th>优势</th><th>需要注意</th></tr></thead>
+      <tbody>
+        <tr><td>旋转矩阵</td><td>直接旋转向量；组合直观；没有姿态奇异点</td><td>9 个数有冗余，累计计算后要重新正交化</td></tr>
+        <tr><td>旋转矢量</td><td>只有 3 个数；适合小扰动、优化和李代数</td><td>π 处分支不连续；展开到 2π 后指数映射退化</td></tr>
+        <tr><td>单位四元数</td><td>连续积分方便；插值平滑；没有万向锁</td><td>q 与 −q 相同；必须维持单位长度</td></tr>
+      </tbody>
+    </table>
+    <div class="formula"><b>常见实践</b><br>内部姿态状态用单位四元数；误差更新用小旋转矢量；需要旋转大量向量时转成旋转矩阵。欧拉角通常只用于人机界面显示。</div>
+
+    <div class="section">分别深入查看</div>
+    <nav class="links">
+      <a href="../rotation_matrix/">旋转矩阵专题 →</a>
+      <a href="../rotation_vector/">旋转矢量专题 →</a>
+      <a href="../unit_quaternion/">单位四元数专题 →</a>
+      <a href="../euler_angles/">欧拉角与万向锁 →</a>
+    </nav>
+  </aside>
+</div>
+<script src="../rotation_vector/mat4.js"></script>
+<script src="../rotation_vector/geometry.js"></script>
+<script src="main.js"></script>
+<script src="../site-nav.js"></script>
+</body>
+</html>

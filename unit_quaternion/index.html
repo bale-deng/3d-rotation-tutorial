@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>单位四元数 · WebGL 动画</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #171d1d; color: #e9f0eb;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: flex; min-height: 100vh; }
+  #scene { flex: 1; min-width: 0; height: 100vh; position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .scene-title { position: absolute; top: 22px; width: 44%; text-align: center;
+    pointer-events: none; font-size: 14px; font-weight: 650; }
+  .scene-title small { display: block; margin-top: 5px; color: #a9bab4; font-size: 11px; font-weight: 400; }
+  .scene-title.positive { left: 3%; color: #ffbd6b; }
+  .scene-title.negative { right: 3%; color: #83dfe3; }
+  .tag { position: absolute; transform: translate(-50%, -50%); pointer-events: none;
+    white-space: nowrap; border-radius: 4px; padding: 4px 7px; background: #20292ae8;
+    font-size: 12px; font-weight: 650; }
+  #q-tag { color: #8de1b4; }
+  #parallel-tag { color: #c8a5ee; }
+  #perpendicular-tag { color: #f2d665; }
+  #rotated-perpendicular-tag { color: #77dfdc; }
+  .tag.component-tag { padding: 2px 5px; font-size: 11px; }
+  .axis-tag { padding: 2px 5px; background: #20292ad9; font-size: 11px; }
+  #axis-x-tag { color: #ee827d; }
+  #axis-y-tag { color: #78d99a; }
+  #axis-z-tag { color: #84acf0; }
+  #scene-hint { position: absolute; left: 18px; bottom: 16px; color: #9facaa;
+    font-size: 12px; pointer-events: none; }
+  #panel { width: 398px; flex: none; height: 100vh; overflow-y: auto; padding: 22px 23px 34px;
+    border-left: 1px solid #3b4846; background: #222a29; }
+  h1 { margin: 0 0 3px; font-size: 21px; font-weight: 650; }
+  .subtitle { margin: 0 0 17px; color: #aabcb5; font-size: 12px; }
+  .definition { margin: 0 0 17px; padding: 4px 0 4px 12px; border-left: 3px solid #71d4d3;
+    color: #dae7e1; font-size: 13px; line-height: 1.72; }
+  .definition strong { color: #96e7e6; }
+  .section { margin: 18px 0 9px; color: #aec5bc; font-size: 12px; font-weight: 650; }
+  .meaning-list { margin-bottom: 16px; }
+  .meaning-item { display: grid; grid-template-columns: 46px 1fr; gap: 8px; padding: 7px 0;
+    border-bottom: 1px solid #37433f; color: #cbd9d2; font-size: 12px; line-height: 1.58; }
+  .meaning-item:last-child { border-bottom: 0; }
+  .meaning-symbol { color: #8fe1df; font: 650 13px Georgia, serif; text-align: center; }
+  .meaning-item b { color: #e9f0eb; font-weight: 650; }
+  .notation-box { margin: 0 0 16px; padding: 9px 11px; background: #2b3533;
+    color: #cbd9d2; font-size: 12px; line-height: 1.65; }
+  .notation-box div + div { margin-top: 6px; }
+  .notation-box b { color: #9ce4dd; }
+  .encoding-steps { margin: 0 0 17px; }
+  .encoding-step { display: grid; grid-template-columns: 25px 1fr; gap: 8px; padding: 8px 0;
+    border-bottom: 1px solid #37433f; color: #cbd9d2; font-size: 12px; line-height: 1.65; }
+  .encoding-step:last-child { border-bottom: 0; }
+  .step-number { width: 22px; height: 22px; border-radius: 50%; background: #31564e;
+    color: #aee7d8; text-align: center; line-height: 22px; font-weight: 650; }
+  .encoding-step b { color: #e9f0eb; font-weight: 650; }
+  .encoding-live { display: block; margin-top: 3px; color: #9ce4dd;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .key-answer { margin: 0 0 17px; padding: 10px 11px; border-left: 3px solid #e2a15b;
+    background: #2d3331; color: #dbe4df; font-size: 12px; line-height: 1.72; }
+  .key-answer b { color: #ffc27d; }
+  .encoding-visual { position: absolute; z-index: 2; left: 50%; bottom: 42px;
+    transform: translateX(-50%); width: min(520px, calc(100% - 34px)); padding: 8px 10px;
+    background: #192321ed; border: 1px solid #40544e; border-radius: 6px;
+    pointer-events: none; }
+  .encoding-visual svg { display: block; width: 100%; height: auto; }
+  .encoding-visual .orbit { fill: none; stroke: #53635e; stroke-width: 1.5; }
+  .encoding-visual .axis-line { stroke: #50605b; stroke-width: 1; }
+  .encoding-visual .start-point { fill: #84938e; }
+  .encoding-visual .physical-hand { stroke: #f2aa59; stroke-width: 3; stroke-linecap: round; }
+  .encoding-visual .q-hand { stroke: #69d5d2; stroke-width: 3; stroke-linecap: round; }
+  .encoding-visual .physical-point { fill: #f2aa59; }
+  .encoding-visual .q-point { fill: #69d5d2; }
+  .encoding-visual .mini-plane { fill: #f2aa59; stroke: #ffd095; stroke-width: 1; }
+  .encoding-visual .mini-plane-center { fill: #fff0d2; }
+  .encoding-visual .guide { stroke: #657a72; stroke-width: 1; stroke-dasharray: 3 3; }
+  .encoding-visual text { fill: #b8c9c1; font-size: 11px; font-family: inherit; }
+  .encoding-visual .visual-title { fill: #e4ece8; font-size: 12px; font-weight: 650; }
+  .encoding-visual .visual-value { fill: #9ce4dd; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .encoding-caption { margin: 6px 2px 0; color: #c9d7d0; font-size: 11px; line-height: 1.55; }
+  .angle-examples { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    margin: 8px 0 16px; background: #3a4642; }
+  .angle-example { padding: 7px 4px; background: #27302f; text-align: center;
+    color: #b9c9c1; font-size: 11px; line-height: 1.55; }
+  .angle-example b { display: block; color: #e8efeb; font-weight: 650; }
+  select { width: 100%; border: 1px solid #526764; border-radius: 5px; padding: 8px 9px;
+    background: #293633; color: #f0f5f2; font-size: 13px; }
+  .axis-inputs { display: flex; gap: 9px; margin: 10px 0 2px; }
+  .axis-inputs label { flex: 1; min-width: 0; color: #bdd0c5; font-size: 12px; }
+  .axis-inputs input { display: block; width: 100%; margin-top: 5px; background: #192322;
+    color: #e9f0eb; border: 1px solid #526764; border-radius: 4px; padding: 6px 5px;
+    font: inherit; font-variant-numeric: tabular-nums; }
+  .axis-inputs input:disabled { opacity: .55; }
+  .axis-purpose { margin: 0 0 10px; color: #c7d5ce; font-size: 11px; line-height: 1.7; }
+  .axis-purpose div { padding: 2px 0; }
+  .hint { margin: 6px 0; color: #a5b8af; font-size: 11px; line-height: 1.5; }
+  .slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+  .slider-head output { color: #a2e8e6; font-variant-numeric: tabular-nums; font-weight: 650; }
+  input[type="range"] { width: 100%; margin: 9px 0 2px; accent-color: #78d1cb; cursor: pointer; }
+  .tick-row { display: flex; justify-content: space-between; color: #9db2aa;
+    font-size: 11px; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 8px; margin: 12px 0; }
+  button { flex: 1; border: 0; border-radius: 5px; background: #328779; color: #fff;
+    padding: 9px 8px; font-size: 13px; font-weight: 650; cursor: pointer; }
+  button:hover { background: #46a597; }
+  button.secondary { background: #40504c; }
+  button.secondary:hover { background: #52655e; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #a8eeea; outline-offset: 2px; }
+  .readout { background: #273833; border: 1px solid #436a60; border-radius: 6px;
+    padding: 9px 11px; font-size: 11px; line-height: 1.8; font-variant-numeric: tabular-nums; }
+  .readout div { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; }
+  .readout span { color: #bacdc2; flex: none; }
+  .readout strong { color: #a8e8db; text-align: right; overflow-wrap: anywhere; font-weight: 600; }
+  .same-rotation { margin-top: 9px; padding: 8px 10px; background: #313533; color: #d7e1dc;
+    font-size: 12px; line-height: 1.65; }
+  .same-rotation b { color: #ffbf72; }
+  .analysis-box { margin-top: 9px; padding: 9px 11px; background: #273330;
+    color: #cbd9d2; font-size: 11px; line-height: 1.72; font-variant-numeric: tabular-nums; }
+  .analysis-row { display: grid; grid-template-columns: 76px 1fr; gap: 7px; padding: 2px 0; }
+  .analysis-row span { color: #aebfb7; }
+  .analysis-row strong { color: #aee2d7; font-weight: 600; overflow-wrap: anywhere; }
+  .analysis-note { margin-top: 6px; color: #aebfb7; line-height: 1.55; }
+  .decomposition { margin: 8px 0; color: #d7e1dc; font-size: 12px; line-height: 1.68; }
+  .decomposition div { padding: 4px 0; }
+  .swatch { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+  .formula { margin-top: 9px; padding: 8px 10px; background: #2c3332; border-left: 2px solid #e2a15b;
+    color: #d7e1dc; font-size: 12px; line-height: 1.72; overflow-wrap: anywhere; }
+  .formula b { color: #ffbe78; }
+  .formula code { color: #aee2d7; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .operation { padding: 7px 0; border-bottom: 1px solid #37433f; color: #cbd9d2;
+    font-size: 12px; line-height: 1.7; }
+  .operation:last-child { border-bottom: 0; }
+  .operation b { color: #e9f0eb; font-weight: 650; }
+  .operation .equation { display: block; margin-top: 2px; color: #aee2d7;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+  .legend { font-size: 11px; line-height: 1.9; color: #b8cbc1; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+  @media (max-width: 780px) {
+    #app { flex-direction: column; }
+    #scene { flex: none; width: 100%; height: min(58vh, 500px); min-height: 330px; }
+    #panel { width: 100%; height: auto; overflow: visible; border-left: 0; border-top: 1px solid #3b4846; }
+    .scene-title { top: 12px; font-size: 12px; }
+    .axis-tag, .component-tag, #sphere-w-tag { display: none !important; }
+    .tag { padding: 2px 4px; font-size: 10px; }
+    .encoding-visual { bottom: 34px; width: min(480px, calc(100% - 20px)); padding: 5px 7px; }
+    #scene-hint { left: 12px; bottom: 10px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+    <canvas id="glcanvas" aria-label="单位四元数与真实三维旋转动画"></canvas>
+    <div class="scene-title positive">真实小飞机<small>q 使整个机体绕 u 转过 θ</small></div>
+    <div class="scene-title negative">复球面 S² ≅ Ĉ<small>q 同时旋转机头、机翼和上方向</small></div>
+    <div class="tag" id="q-tag">u · 转轴</div>
+    <div class="tag component-tag" id="parallel-tag">p∥</div>
+    <div class="tag component-tag" id="perpendicular-tag">p⊥</div>
+    <div class="tag component-tag" id="rotated-perpendicular-tag">p′⊥</div>
+    <div class="tag axis-tag" id="axis-x-tag">X_b · roll</div>
+    <div class="tag axis-tag" id="axis-y-tag">Y_b · pitch</div>
+    <div class="tag axis-tag" id="axis-z-tag">Z_b · yaw</div>
+    <div class="tag" id="input-vector-tag" style="color:#b8c3bf">p · 初始机头</div>
+    <div class="tag" id="output-vector-tag" style="color:#ffbd6b">p′ · 旋转后机头</div>
+    <div class="tag" id="sphere-x-tag" style="color:#ffbd6b">机头方向</div>
+    <div class="tag" id="sphere-y-tag" style="color:#84dda0">机翼方向</div>
+    <div class="tag" id="sphere-z-tag" style="color:#87aef1">上方向</div>
+    <div class="tag" id="sphere-w-tag" style="color:#9ce4dd">w 控制球面转角</div>
+    <div class="encoding-visual" aria-label="真实旋转角与四元数半角的同步可视化">
+      <svg viewBox="0 0 440 190" role="img" aria-labelledby="encoding-visual-title">
+        <title id="encoding-visual-title">左侧是真实旋转角，右侧是单位四元数在固定转轴截面上的位置</title>
+        <text class="visual-title" x="95" y="15" text-anchor="middle">真实物体</text>
+        <text class="visual-title" x="335" y="15" text-anchor="middle">单位四元数 q</text>
+        <circle class="orbit" cx="95" cy="91" r="55"></circle>
+        <line class="axis-line" x1="35" y1="91" x2="155" y2="91"></line>
+        <line class="axis-line" x1="95" y1="31" x2="95" y2="151"></line>
+        <circle class="start-point" cx="150" cy="91" r="3"></circle>
+        <line class="physical-hand" id="physical-hand" x1="95" y1="91" x2="150" y2="91"></line>
+        <circle class="physical-point" id="physical-point" cx="150" cy="91" r="5"></circle>
+        <g id="physical-airplane" transform="rotate(0 95 91)" aria-label="随真实角度旋转的小飞机">
+          <path class="mini-plane" d="M123 91 L91 85 L79 66 L74 66 L79 86 L65 88 L65 94 L79 96 L74 116 L79 116 L91 97 L123 91 Z"></path>
+          <circle class="mini-plane-center" cx="95" cy="91" r="3"></circle>
+        </g>
+        <text x="95" y="166" text-anchor="middle">小飞机实际转过 θ</text>
+        <text class="visual-value" id="physical-dial-value" x="95" y="181" text-anchor="middle">θ = 0°</text>
+        <text x="214" y="83" text-anchor="middle">角度 ÷ 2</text>
+        <text x="214" y="101" text-anchor="middle">轴 u 保留</text>
+        <text x="214" y="119" text-anchor="middle">→</text>
+        <circle class="orbit" cx="335" cy="91" r="55"></circle>
+        <line class="axis-line" x1="270" y1="91" x2="400" y2="91"></line>
+        <line class="axis-line" x1="335" y1="26" x2="335" y2="156"></line>
+        <text x="397" y="87">w</text>
+        <text x="339" y="30">沿 u 的虚部</text>
+        <circle class="start-point" cx="390" cy="91" r="3"></circle>
+        <line class="guide" id="q-guide-w" x1="335" y1="91" x2="390" y2="91"></line>
+        <line class="guide" id="q-guide-s" x1="390" y1="91" x2="390" y2="91"></line>
+        <line class="q-hand" id="q-hand" x1="335" y1="91" x2="390" y2="91"></line>
+        <circle class="q-point" id="q-point" cx="390" cy="91" r="5"></circle>
+        <text x="335" y="166" text-anchor="middle">q 只走半角 h = θ/2</text>
+        <text class="visual-value" id="q-dial-value" x="335" y="181" text-anchor="middle">(w, sin h) = (1, 0)</text>
+      </svg>
+      <div class="encoding-caption" id="encoding-caption"></div>
+    </div>
+    <div id="scene-hint">拖拽旋转视角 · 滚轮缩放</div>
+  </div>
+  <aside id="panel">
+    <h1>单位四元数</h1>
+    <p class="subtitle">Unit quaternion · rotation on S³</p>
+    <p class="definition">四元数写作 <strong>q = w + xi + yj + zk = [w, s]</strong>，其中 <strong>s = (x,y,z)</strong> 是虚部。当 <strong>‖q‖ = 1</strong> 时，它是一条“旋转指令”。</p>
+
+    <div class="notation-box">
+      <div><b>q = [w,s]</b>：负责描述怎么旋转。w 与 s 都是旋转参数，不是被旋转的物体。</div>
+      <div><b>p = (1,0,0)</b>：本页选取的真实三维方向，代表飞机初始机头。灰箭头是 p，橙色箭头是旋转后的 p′。</div>
+    </div>
+    <div class="key-answer"><b>实部 w 在复球面中是什么？</b><br>
+      它不是复球面上的第四根轴。球面点只表示一个三维方向；单位四元数 q 位于更高一层的 S³，并作为 Möbius 变换去旋转整个复球面。w = cos(θ/2) 控制这次球面变换的旋转角，虚部 s 的方向控制转轴。</div>
+
+    <div class="section">单位四元数怎样描述一次转动？</div>
+    <div class="encoding-steps">
+      <div class="encoding-step"><span class="step-number">1</span><div><b>先说清真实动作：</b>绕单位轴 u 转过角度 θ。任何绕原点的三维旋转都能这样描述。<span class="encoding-live" id="encode-motion"></span></div></div>
+      <div class="encoding-step"><span class="step-number">2</span><div><b>取一半角度：</b>令 h = θ/2，计算一个标量 cos h 和一个带轴方向的向量 u sin h。<span class="encoding-live" id="encode-half-angle"></span></div></div>
+      <div class="encoding-step"><span class="step-number">3</span><div><b>装进四个数：</b>把标量放在实部，把轴向量的三个分量放进虚部。<span class="encoding-live" id="encode-quaternion"></span></div></div>
+      <div class="encoding-step"><span class="step-number">4</span><div><b>这四个数就是旋转的编码：</b>用 q[0,p]q⁻¹ 作用在任意方向或点 p 上，都会得到它绕 u 转 θ 后的位置。<span class="encoding-live" id="encode-result"></span></div></div>
+    </div>
+    <div class="key-answer"><b>为什么偏偏使用半角？</b><br>
+      设 c = cos(θ/2)、d = sin(θ/2)，展开 q[0,p]q⁻¹ 后会自然出现
+      c²−d² = cosθ 和 2cd = sinθ。两次乘法把“半角”合成为真实的完整角 θ，最后恰好得到 Rodrigues 旋转公式。因此单位四元数不是随意规定的四个数，而是其乘法代数正好实现了三维旋转。</div>
+    <div class="formula"><b>也可以从 q 解码回真实转动</b><br>
+      对 q = [w,s]，可取：<br>
+      <code>θ = 2 atan2(‖s‖, w)，u = s / ‖s‖</code><br>
+      当 ‖s‖ = 0 时是恒等姿态，转轴方向可以任意。由于 q 和 −q 会解出等价的轴角表示，所以它们对应同一个物理旋转。</div>
+
+    <div class="section">四个数分别意味着什么？</div>
+    <div class="meaning-list">
+      <div class="meaning-item"><span class="meaning-symbol">w</span><div><b>实部只编码“转多少”的余弦信息：</b>w = cos(θ/2)。它不是第四条空间轴，也不会单独推动物体；必须和虚部 s 一起才能确定旋转，且不能记录已经完整多转了几圈。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">s=(x,y,z)</span><div><b>虚部编码“绕哪转”并补全角度：</b>s = u sin(θ/2)。它是带正负号的轴向量；在常用的 0°～360°轴角分支内，方向给出转轴，长度为 |sin(θ/2)|。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">‖q‖=1</span><div><b>单位长度：</b>w²+x²+y²+z²=1，使变换只改变方向，不引入缩放。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">±q</span><div><b>二对一：</b>q 与 −q 的四个分量全部相反，但夹在 p 两侧的两个负号会抵消，所以代表同一个真实旋转。</div></div>
+    </div>
+    <div class="angle-examples" aria-label="实部与旋转角示例">
+      <div class="angle-example"><b>θ = 0°</b>w = 1<br>不旋转</div>
+      <div class="angle-example"><b>θ = 90°</b>w ≈ 0.707</div>
+      <div class="angle-example"><b>θ = 180°</b>w = 0</div>
+      <div class="angle-example"><b>θ = 360°</b>w = −1<br>姿态复原</div>
+    </div>
+
+    <div class="section">由旋转矢量 r = θu 构造 q</div>
+    <div class="axis-purpose">
+      <div><span class="swatch" style="background:#ea7770"></span><b>X 轴：</b>沿机头前向，绕它转是滚转 roll。</div>
+      <div><span class="swatch" style="background:#72d394"></span><b>Y 轴：</b>沿左右机翼，绕它转是俯仰 pitch。</div>
+      <div><span class="swatch" style="background:#78a4ed"></span><b>Z 轴：</b>竖直向上，绕它转是偏航 yaw。</div>
+      <div class="hint">演示初始时机体系与世界坐标系重合；斜轴 u 表示绕一根合成轴旋转，不是依次做 X、Y、Z 三次旋转。</div>
+    </div>
+    <select id="axis-preset" aria-label="旋转轴预设">
+      <option value="oblique">斜轴 (1, 0.7, −0.8)</option>
+      <option value="x">X 轴：滚转 roll (1, 0, 0)</option>
+      <option value="y">Y 轴：俯仰 pitch (0, 1, 0)</option>
+      <option value="z">Z 轴：偏航 yaw (0, 0, 1)</option>
+      <option value="custom">自定义轴</option>
+    </select>
+    <div class="axis-inputs">
+      <label>X <input id="axis-x" type="number" step="0.1" value="1" aria-label="转轴 X 分量"></label>
+      <label>Y <input id="axis-y" type="number" step="0.1" value="0.7" aria-label="转轴 Y 分量"></label>
+      <label>Z <input id="axis-z" type="number" step="0.1" value="-0.8" aria-label="转轴 Z 分量"></label>
+    </div>
+    <p class="hint" id="axis-hint">输入的三个分量会归一化为单位向量 u。</p>
+    <div class="slider-head"><span>目标旋转角 θ</span><output id="angle-value">140°</output></div>
+    <input id="angle" type="range" min="0" max="720" value="140" step="1" aria-label="目标旋转角">
+    <div class="tick-row"><span>0°</span><span>360° · 2π</span><span>720° · 4π</span></div>
+    <div class="slider-head" style="margin-top:12px"><span>动画进度</span><output id="progress-value">100%</output></div>
+    <input id="progress" type="range" min="0" max="1000" value="1000" aria-label="动画进度">
+    <div class="actions">
+      <button id="play">播放动画</button>
+      <button id="reset" class="secondary">回到起点</button>
+    </div>
+
+    <div class="section">当前数学量</div>
+    <div class="readout" aria-live="polite">
+      <div><span>单位轴 u</span><strong id="axis-value"></strong></div>
+      <div><span>当前角度 θ</span><strong id="theta-value"></strong></div>
+      <div><span>q = [w, x, y, z]</span><strong id="q-value"></strong></div>
+      <div><span>w = cos(θ/2)</span><strong id="scalar-value"></strong></div>
+      <div><span>‖s‖ = sin(θ/2)</span><strong id="imaginary-length-value"></strong></div>
+      <div><span>−q</span><strong id="minus-q-value"></strong></div>
+      <div><span>‖q‖</span><strong id="norm-value"></strong></div>
+      <div><span>q⁻¹ = q*</span><strong id="inverse-value"></strong></div>
+      <div><span>p′ = q[0,p]q⁻¹</span><strong id="rotated-value"></strong></div>
+    </div>
+    <div class="same-rotation" id="same-rotation"></div>
+
+    <div class="section">真实旋转是怎样产生的？</div>
+    <div class="decomposition">
+      <div><span class="swatch" style="background:#b58ce0"></span><b>p∥：</b>机头方向 p 在转轴 u 上的投影。它就在“铰链”方向上，因此旋转前后不变。</div>
+      <div><span class="swatch" style="background:#efd052"></span><b>p⊥：</b>p 垂直于 u 的部分。真正绕轴画圆的是这一部分。</div>
+      <div><span class="swatch" style="background:#69d5d2"></span><b>旋转后的 p′⊥：</b>黄色垂直分量绕 u 转到青色位置；u×p 是圆周切线，决定正角往哪边走。</div>
+    </div>
+    <div class="formula"><b>展开夹乘后</b><br>
+      p′ = p∥ + p⊥ cosθ + (u × p) sinθ<br>
+      = p cosθ + (u × p) sinθ + u(u·p)(1−cosθ)<br>
+      因此，四元数夹乘与 Rodrigues 旋转公式描述的是同一个真实运动。</div>
+    <div class="analysis-box" aria-live="polite">
+      <div class="analysis-row"><span>p∥</span><strong id="parallel-value"></strong></div>
+      <div class="analysis-row"><span>p⊥</span><strong id="perpendicular-value"></strong></div>
+      <div class="analysis-row"><span>u × p</span><strong id="cross-value"></strong></div>
+      <div class="analysis-row"><span>旋转后 p′</span><strong id="decomposed-value"></strong></div>
+    </div>
+
+    <div class="section">不是转两次：q[0,p]q⁻¹ 是一个完整动作</div>
+    <div class="key-answer"><b>为什么不能只算 q[0,p]？</b><br>
+      因为单独左乘一次后，结果通常会出现非零实部，已经不再是普通三维向量。再右乘 q⁻¹ 不是让物体再转一次，而是完成“共轭夹乘”：把结果重新带回实部为 0 的三维向量空间，同时保持长度不变。整个 q[0,p]q⁻¹ 合起来才代表一次绕 u 转 θ 的真实旋转。</div>
+    <div class="analysis-box">
+      <div class="analysis-row"><span>① 向量</span><strong id="pure-value"></strong></div>
+      <div class="analysis-row"><span>② 左乘 q</span><strong id="left-product-value"></strong></div>
+      <div class="analysis-row"><span>③ 右乘 q⁻¹</span><strong id="sandwich-value"></strong></div>
+      <div class="analysis-note">p 本来只是普通三维方向。写成 [0,p] 是为了让它能参加四元数乘法；第②步不能单独当成三维位置，完成第③步后虚部才是可观察的 p′。</div>
+    </div>
+    <div class="formula"><b>轴角 → 单位四元数</b><br>
+      q = cos(θ/2) + u sin(θ/2)<br>
+      = exp(r/2)，其中 r = θu 被看作纯虚四元数。</div>
+    <div class="formula"><b>旋转一个三维向量</b><br>
+      把真实方向 p 写成纯虚四元数 [0, p]：<br>
+      <code>[0, p′] = q [0, p] q⁻¹</code><br>
+      左右夹乘使结果仍是长度不变的纯虚四元数：实部保持为 0，虚部就是旋转后的三维向量。</div>
+    <div class="formula"><b>实部 w 在运算里做了什么？</b><br>
+      若 q = [w,s]，直接展开可得：<br>
+      <code>p′ = (w²−s·s)p + 2(s·p)s + 2w(s×p)</code><br>
+      其中 cosθ = 2w²−1，向量 2ws = u sinθ。所以 w 与 s 配合产生“保留原方向、保留轴向分量、向切线方向转动”三部分；w 不能脱离 s 单独解释成一次旋转。</div>
+
+    <div class="section">常见运算</div>
+    <div class="operation"><b>虚数单位</b><span class="equation">i² = j² = k² = ijk = −1；ij = k，jk = i，ki = j；交换次序变号。</span></div>
+    <div class="operation"><b>(i) 乘法</b><span class="equation">[a,A][b,B] = [ab − A·B, aB + bA + A×B]</span>叉积项使乘法通常不交换。若先做 q₁ 再做 q₂，合成四元数是 q₂q₁。</div>
+    <div class="operation"><b>(ii) 幂</b><span class="equation">qᵗ = cos(tθ/2) + u sin(tθ/2)</span>可把同一旋转连续地推进到比例 t；动画进度采用的就是这个思想。</div>
+    <div class="operation"><b>(iii) 共轭</b><span class="equation">q* = [w, −x, −y, −z]</span>保持实部，翻转虚部。</div>
+    <div class="operation"><b>(iv) 逆</b><span class="equation">q⁻¹ = q*/‖q‖²；单位四元数中 q⁻¹ = q*</span>对应沿同一根轴反向旋转相同角度。</div>
+    <div class="operation"><b>指数函数</b><span class="equation">exp([0,a]) = [cos‖a‖, (a/‖a‖)sin‖a‖]</span>令 a = r/2，就得到上面的轴角转换式。</div>
+    <div class="operation"><b>不交换示例</b><span class="equation">qₓ(90°)qᵧ(90°) = (0.5, 0.5, 0.5, 0.5)<br>qᵧ(90°)qₓ(90°) = (0.5, 0.5, 0.5, −0.5)</span></div>
+
+    <div class="section">图例</div>
+    <div class="legend">
+      <div><span class="dot" style="background:#f2aa59"></span>左侧橙色物体：由 q 驱动</div>
+      <div><span class="dot" style="background:#68cbd2"></span>右侧网格球：三维方向的复球面 S²</div>
+      <div><span class="dot" style="background:#f2aa59"></span>球面橙色方向：飞机机头</div>
+      <div><span class="dot" style="background:#72d394"></span>球面绿色方向：飞机机翼</div>
+      <div><span class="dot" style="background:#78a4ed"></span>球面蓝色方向：飞机上方</div>
+      <div><span class="dot" style="background:#87dcb0"></span>绿色箭头：单位旋转轴 u</div>
+      <div><span class="dot" style="background:#9da9a3"></span>灰色箭头：旋转前的机头方向 p</div>
+      <div><span class="dot" style="background:#b58ce0"></span>紫色：不受旋转影响的平行分量 p∥</div>
+      <div><span class="dot" style="background:#efd052"></span>黄色：旋转前的垂直分量 p⊥</div>
+      <div><span class="dot" style="background:#69d5d2"></span>青色：旋转后的垂直分量</div>
+    </div>
+  </aside>
+</div>
+<script src="../rotation_vector/mat4.js"></script>
+<script src="../rotation_vector/geometry.js"></script>
+<script src="main.js"></script>
+<script src="../site-nav.js"></script>
+</body>
+</html>
