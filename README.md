@@ -4,7 +4,7 @@
 
 ## 在线访问
 
-<https://julian-alavaro.github.io/3d-rotation-tutorial/>
+<https://bale-deng.github.io/3d-rotation-tutorial/>
 
 ## 内容
 
