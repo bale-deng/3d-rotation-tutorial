@@ -153,7 +153,7 @@
 <div id="app">
   <div id="scene">
     <canvas id="glcanvas" aria-label="单位四元数与真实三维旋转动画"></canvas>
-    <div class="scene-title positive">轮腿车三维姿态<small>q 让整车绕 u 轴转过 θ</small></div>
+    <div class="scene-title positive">轮腿三维姿态<small>q 让轮腿绕 u 轴转过 θ</small></div>
     <div class="scene-title negative">复球面 S² ≅ Ĉ<small>q 同时带着前向、左向与天向轴一起转</small></div>
     <div class="tag" id="q-tag">u · 转轴</div>
     <div class="tag component-tag" id="parallel-tag">p∥</div>
@@ -265,7 +265,7 @@
 
     <div class="notation-box">
       <div><b>q = [w, s]</b> 管怎么转；w 和 s 都是旋转参数。</div>
-      <div><b>p = (1, 0, 0)</b> 是轮腿车初始炮管正前方（+X）；灰箭头是转前的前向 p，橙色箭头是转完后的 p′。</div>
+      <div><b>p = (1, 0, 0)</b> 是轮腿初始炮管正前方（+X）；灰箭头是转前的前向 p，橙色箭头是转完后的 p′。</div>
     </div>
     <div class="key-answer"><b>实部 w 在复球面中是什么？</b><br>
       右边那个球面只用来放三维方向，w 并不画成球上的第四条轴。q 住在四维单位超球面 S³ 里，像一个总开关那样去转动右边的复球面：w = cos(θ/2) 定下转角大小，虚部 s 的方向定下转轴。</div>
@@ -333,7 +333,7 @@
 
     <div class="section">图例</div>
     <div class="legend">
-      <div><span class="dot" style="background:#f2aa59"></span>左侧轮腿车：由当前四元数 q 驱动</div>
+      <div><span class="dot" style="background:#f2aa59"></span>左侧轮腿：由当前四元数 q 驱动</div>
       <div><span class="dot" style="background:#68cbd2"></span>右侧网格球：三维方向的复球面 S²</div>
       <div><span class="dot" style="background:#f2aa59"></span>球面橙色箭头：车体前向 X</div>
       <div><span class="dot" style="background:#72d394"></span>球面绿色箭头：车体左向 Y</div>
