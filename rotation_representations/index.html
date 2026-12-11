@@ -125,8 +125,8 @@
     <canvas id="glcanvas" aria-label="旋转姿态、旋转矩阵、旋转矢量和四元数特性对照"></canvas>
     <div class="quadrant-title pose"><b>同一个物理姿态</b>蓝色 Z<sub>w</sub>：yaw 轴 · 橙色 X″<sub>b</sub>：roll 轴</div>
     <div class="quadrant-title matrix-view"><b>旋转矩阵 R</b>红 r₁ = Reₓ · 绿 r₂ = Reᵧ · 蓝 r₃ = Re_z</div>
-    <div class="quadrant-title rotvec-view"><b>旋转矢量 r = θu</b>绿色 r 在半径 π 的主值球内 · 对径点等价</div>
-    <div class="quadrant-title quaternion-view"><b>单位四元数 q</b>横轴 w · 纵轴 ‖s‖ · 橙 q 与青 −q 位于对径点</div>
+    <div class="quadrant-title rotvec-view"><b>旋转矢量 r = θu</b>绿色 r 在半径 π 的主值球内 · 球面正对面（对径点）等价</div>
+    <div class="quadrant-title quaternion-view"><b>单位四元数 q</b>横轴 w · 纵轴 ‖s‖ · 橙 q 与青 −q 位于圆周正对面（对径点）</div>
     <div class="quadrant-status pose" id="pose-status"></div>
     <div class="quadrant-status matrix-view" id="matrix-status"></div>
     <div class="quadrant-status rotvec-view" id="rotvec-status"></div>
@@ -220,11 +220,11 @@
       <thead><tr><th>表示</th><th>好用之处</th><th>留神的地方</th></tr></thead>
       <tbody>
         <tr><td>旋转矩阵</td><td>直接乘向量就出坐标，组合干脆，没有姿态奇异点</td><td>9 个数冗余，连乘几百帧后会有漂移，得重新正交化</td></tr>
-        <tr><td>旋转矢量</td><td>只用 3 个数，做小扰动和 ESKF 误差更新最省事</td><td>转过 π 时主值会跳到对径点，2π 处指数映射导数退化</td></tr>
+        <tr><td>旋转矢量</td><td>只用 3 个数，做小扰动和 ESKF（误差状态卡尔曼滤波）更新最省事</td><td>转过 π 时主值会跳到球面正对面（对径点），2π 处指数映射导数退化</td></tr>
         <tr><td>单位四元数</td><td>积分支路平滑、插值不绕弯，也没有万向锁</td><td>q 和 −q 对应同一朝向，每步积分后得归一</td></tr>
       </tbody>
     </table>
-    <div class="formula">姿态解算与状态估计中的常见分工：用单位四元数存储与递推姿态，用小旋转矢量做切空间增量更新，需要批量坐标变换时转为旋转矩阵，欧拉角主要用于人机显示与角度限位。</div>
+    <div class="formula">姿态解算与状态估计中的常见分工：用单位四元数存储与递推姿态，用小旋转矢量做局部切空间（小角度线性近似）增量更新，需要批量坐标变换时转为旋转矩阵，欧拉角主要用于人机显示与角度限位。</div>
 
     <div class="section">分专题拆开看</div>
     <nav class="links">

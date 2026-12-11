@@ -182,7 +182,7 @@
     document.getElementById('checks').innerHTML =
       `列向量长度　<b>${columns.map(c => fmt(Math.hypot(...c))).join('　')}</b><br>` +
       `两两点积　　<b>${fmt(dot(columns[0], columns[1]))}　${fmt(dot(columns[0], columns[2]))}　${fmt(dot(columns[1], columns[2]))}</b><br>` +
-      `行列式　　　<b>det(R) = ${fmt(determinant3(matrix))}</b>`;
+      `行列式　　　<b>det(R) = ${fmt(determinant3(matrix))}</b>（+1 表示保持右手系纯旋转）`;
     const [x, y, z] = axis;
     const radians = theta * Math.PI / 180;
     document.getElementById('rotation-vector-value').textContent =
@@ -205,9 +205,9 @@
     document.getElementById('order-box').innerHTML =
       `<b>先 X 后 Y：RyRx v = ${vecText(transformDirection(yx, nose))}</b><br>` +
       `<b class="cyan">先 Y 后 X：RxRy v = ${vecText(transformDirection(xy, nose))}</b>` +
-      `<div class="difference">矩阵差 ‖RyRx − RxRy‖F = ${fmt(matrixDifference(yx, xy))}` +
+      `<div class="difference">矩阵差 ‖RyRx − RxRy‖F（两矩阵整体差异） = ${fmt(matrixDifference(yx, xy))}` +
       (matrixDifference(yx, xy) < 0.0005 ? '，此参数下两者恰好相同。' : '，所以一般 RyRx ≠ RxRy。') +
-      `<br>两个乘积仍属于 SO(3)：det = ${fmt(determinant3(yx))}，${fmt(determinant3(xy))}</div>`;
+      `<br>两个乘积仍属于 SO(3)（合法三维纯旋转集合）：行列式 det = ${fmt(determinant3(yx))}，${fmt(determinant3(xy))}（无缩放、无镜像）</div>`;
   }
   function projectTag(element, point, projection, view, offsetX = 0, offsetY = 0) {
     const x = projection[0] * (view[0] * point[0] + view[4] * point[1] + view[8] * point[2] + view[12]);

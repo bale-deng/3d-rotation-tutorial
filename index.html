@@ -533,9 +533,9 @@
       <div class="compare"><table>
         <thead><tr><th>表示方法</th><th>参数维度与约束</th><th>核心优势</th><th>工程限制</th><th>典型应用</th></tr></thead>
         <tbody>
-          <tr><td>旋转矩阵 R ∈ SO(3)</td><td>9 个数，6 个正交约束</td><td>直接旋转向量；无姿态奇异点</td><td>参数冗余；积分后需正交化</td><td>坐标系变换、点云批量变换</td></tr>
-          <tr><td>旋转矢量 r = θu</td><td>3 个数（无约束）</td><td>最紧凑；切空间误差更新自然</td><td>‖r‖ = π 处有主值分支跳变</td><td>ESKF 误差状态、李代数优化</td></tr>
-          <tr><td>单位四元数 q ∈ S³</td><td>4 个数，1 个单位约束</td><td>插值平滑；无万向锁奇异</td><td>q 与 −q 表示同一姿态</td><td>IMU 姿态解算、SLERP 插值</td></tr>
+          <tr><td>旋转矩阵 R ∈ SO(3)<br><small style="color:#8b93a1;font-weight:400">三维特殊正交群（合法纯旋转矩阵集合）</small></td><td>9 个数，6 个正交约束</td><td>直接旋转向量；无姿态奇异点</td><td>参数冗余；积分后需正交化</td><td>坐标系变换、点云批量变换</td></tr>
+          <tr><td>旋转矢量 r = θu<br><small style="color:#8b93a1;font-weight:400">轴角向量（方向为轴、模长为角）</small></td><td>3 个数（无约束）</td><td>最紧凑；切空间误差更新自然</td><td>‖r‖ = π 处有主值分支跳变</td><td>ESKF（误差状态卡尔曼滤波）、李代数优化</td></tr>
+          <tr><td>单位四元数 q ∈ S³<br><small style="color:#8b93a1;font-weight:400">四维单位超球面上的单位四元数</small></td><td>4 个数，1 个单位约束</td><td>插值平滑；无万向锁奇异</td><td>q 与 −q 表示同一姿态</td><td>IMU 姿态解算、SLERP（球面线性插值）</td></tr>
           <tr><td>欧拉角 (ψ, θ, φ)</td><td>3 个角度</td><td>直观易读；方便遥控与限位</td><td>依赖旋转次序；pitch=±90° 锁死</td><td>上位机显示、角度限位</td></tr>
         </tbody>
       </table></div>

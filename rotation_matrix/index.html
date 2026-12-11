@@ -168,7 +168,7 @@
     <div class="order-box" id="order-box"></div>
     </div>
     <div class="hud-tab-pane" data-tab="theory">
-    <p class="definition"><strong>v′ = Rv</strong>。R 的三列其实就是机体前、左、上三根单位轴转完之后在世界坐标系里的指向。三列长度全是 1、两两垂直，且 det(R) = 1，满足这三条才构成合法的旋转矩阵（R ∈ SO(3)）。</p>
+    <p class="definition"><strong>v′ = Rv</strong>。R 的三列其实就是机体前、左、上三根单位轴转完之后在世界坐标系里的指向。三列长度全是 1、两两垂直，且行列式 det(R) = 1（+1 表示无缩放、无镜像翻转，保持右手系）；满足这三条才构成合法的三维纯旋转矩阵，记作 R ∈ SO(3)（三维特殊正交群）。</p>
     <div class="column-meanings" aria-label="旋转矩阵三个列向量的物理意义">
       <div class="column-meaning">
         <span class="column-mark" style="background:#ea7770"></span>
@@ -186,13 +186,13 @@
     <p class="column-combination">拆开来看，拿 R 去乘机体系向量 v = (vₓ, vᵧ, v_z)，算出来的 Rv = vₓr₁ + vᵧr₂ + v_zr₃，其实就是把转好的三根新基轴按分量拼回去。</p>
 
     <div class="formula">
-      <b>Rodrigues 矩阵公式</b><br>
+      <b>Rodrigues（罗德里格斯）矩阵公式</b><br>
       R = I + sinθ [u]× + (1 − cosθ) [u]×²
       <div id="rotation-vector-value" class="hint"></div>
       <div class="skew" id="skew"></div>
       [u]×v = u × v
     </div>
-    <div class="formula"><b>指数矩阵</b><br>
+    <div class="formula"><b>指数矩阵（旋转矢量 → 旋转矩阵的指数映射）</b><br>
       R = exp([r]×)，[r]× = θ[u]×，r = θu<br>
       exp(A) = I + A + A²/2! + A³/3! + ···
     </div>

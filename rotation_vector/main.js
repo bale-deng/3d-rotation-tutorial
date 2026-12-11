@@ -52,6 +52,7 @@
     axis: [0.52, 0.88, 0.69],
     vector: [0.5, 0.85, 0.86],
     rotated: [0.96, 0.65, 0.35],
+    raw: [0.92, 0.56, 0.34],
     start: [0.55, 0.6, 0.58],
   };
   const arrows = {};
@@ -68,6 +69,7 @@
   const progressInput = document.getElementById('progress');
   const playButton = document.getElementById('play');
   const vectorTag = document.getElementById('vector-tag');
+  const rawVectorTag = document.getElementById('raw-vector-tag');
   let axis = normalize([1, 0.7, -0.8]);
   let progress = 1, playing = false, lastFrame = 0;
   let yaw = 0.36, targetYaw = 0.36;
@@ -121,6 +123,13 @@
     playButton.textContent = '暂停动画';
   });
   document.getElementById('reset').addEventListener('click', () => { pause(); setProgress(0); });
+  document.getElementById('demo-branch').addEventListener('click', () => {
+    angleInput.value = '240';
+    setProgress(0);
+    playing = true;
+    lastFrame = performance.now();
+    playButton.textContent = '暂停动画';
+  });
   preset.dispatchEvent(new Event('change'));
 
   let dragging = false, pointerX = 0, pointerY = 0;
@@ -171,15 +180,30 @@
   }
   const fmt = value => (Math.abs(value) < 0.0005 ? 0 : value).toFixed(3);
   const tuple = values => `(${values.map(fmt).join(', ')})`;
+  function principalRotation(theta) {
+    const wrapped = theta > Math.PI + 1e-6;
+    const principalAngle = wrapped ? Math.max(0, 2 * Math.PI - theta) : theta;
+    const principalAxis = wrapped ? axis.map(value => -value) : axis;
+    return {
+      wrapped,
+      principalAngle,
+      principalAxis,
+      principalVec: principalAxis.map(value => value * principalAngle),
+    };
+  }
   function updateReadouts(theta, vPrime) {
     const degrees = Number(angleInput.value) * progress;
     const r = axis.map(value => theta * value);
+    const { wrapped, principalAngle, principalVec } = principalRotation(theta);
     document.getElementById('target-angle').textContent = `${angleInput.value}°`;
     document.getElementById('progress-label').textContent = `当前 ${degrees.toFixed(1)}°`;
     document.getElementById('progress-percent').textContent = `${Math.round(progress * 100)}%`;
     document.getElementById('axis-value').textContent = tuple(axis);
     document.getElementById('theta-value').textContent = `${degrees.toFixed(1)}° = ${fmt(theta)} rad`;
     document.getElementById('vector-value').textContent = tuple(r);
+    document.getElementById('principal-value').textContent = wrapped
+      ? `${tuple(principalVec)}（‖r_主‖ = ${fmt(principalAngle)} rad · 轴已翻转 −u）`
+      : `${tuple(principalVec)}（‖r_主‖ = ${fmt(principalAngle)} rad）`;
     document.getElementById('length-value').textContent = `${fmt(theta)} rad`;
     document.getElementById('rotated-value').textContent = tuple(vPrime);
     const note = document.getElementById('period-note');
@@ -187,7 +211,7 @@
     else if (Math.abs(theta - 2 * Math.PI) < 1e-6) {
       note.textContent = 'θ = 2π：r = 2πu 不为零，却与 r = 0 表示同一个恒等旋转。';
     } else if (theta > Math.PI + 1e-6) {
-      note.textContent = `已越过半径 π 的主值球：等价的球内旋转矢量为 ${tuple(axis.map(value => (theta - 2 * Math.PI) * value))} rad。`;
+      note.textContent = `已越过 180°（π）主值球边界：主值矢量 r_主 从 +πu 翻转至球面正对面 −πu，并沿 −u 缩回原点（等价主值 ${tuple(principalVec)} rad）；橙色为未折叠的连续矢量 θu。`;
     } else if (Math.abs(theta - Math.PI) <= 1e-6) {
       note.textContent = 'θ = π：位于主值球边界，πu 和 −πu 表示相同旋转。';
     } else note.textContent = '‖r‖ < π：当前旋转矢量位于主值球内。';
@@ -239,10 +263,12 @@
     draw(axes, right, true);
     draw(sphere, right, true);
     draw(plane, mat4.multiply(mat4.create(), left, mat4.axisAngle(mat4.create(), axis, theta)));
+    const { wrapped, principalAngle, principalAxis } = principalRotation(theta);
     drawArrow(left, axis, 1.7, 'axis');
     drawArrow(left, [1, 0, 0], 1.5, 'start');
     drawArrow(left, vPrime, 1.55, 'rotated');
-    drawArrow(right, axis, theta * scale, 'vector');
+    drawArrow(right, principalAxis, principalAngle * scale, 'vector');
+    if (wrapped) drawArrow(right, axis, theta * scale, 'raw');
     const leftOrigin = [-2.05, 0, 0], rightOrigin = [2.05, 0, 0];
     projectTag(document.getElementById('left-axis-x-tag'), add(leftOrigin, [1, 0, 0], 1.58), projection, view);
     projectTag(document.getElementById('left-axis-y-tag'), add(leftOrigin, [0, 1, 0], 1.48), projection, view);
@@ -252,8 +278,16 @@
     projectTag(document.getElementById('right-axis-z-tag'), add(rightOrigin, [0, 0, 1], 1.48), projection, view);
     projectTag(document.getElementById('axis-u-tag'), add(leftOrigin, axis, 1.9), projection, view);
     projectTag(document.getElementById('rotated-vector-tag'), add(leftOrigin, vPrime, 1.75), projection, view);
-    vectorTag.textContent = `r = θu · ${fmt(theta)} rad`;
-    projectTag(vectorTag, add(rightOrigin, axis, Math.max(theta * scale, 0.18) + 0.18), projection, view);
+    if (wrapped) {
+      vectorTag.textContent = `r_主 = (2π−θ)(−u) · ${fmt(principalAngle)} rad（已翻转）`;
+      projectTag(vectorTag, add(rightOrigin, principalAxis, Math.max(principalAngle * scale, 0.18) + 0.2), projection, view);
+      rawVectorTag.textContent = `r_原 = θu · ${fmt(theta)} rad（穿出 π 球）`;
+      projectTag(rawVectorTag, add(rightOrigin, axis, theta * scale + 0.2), projection, view);
+    } else {
+      vectorTag.textContent = `r = θu · ${fmt(theta)} rad`;
+      projectTag(vectorTag, add(rightOrigin, axis, Math.max(theta * scale, 0.18) + 0.18), projection, view);
+      rawVectorTag.style.display = 'none';
+    }
     updateReadouts(theta, vPrime);
     requestAnimationFrame(render);
   }

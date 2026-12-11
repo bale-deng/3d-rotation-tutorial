@@ -154,7 +154,7 @@
   <div id="scene">
     <canvas id="glcanvas" aria-label="单位四元数与真实三维旋转动画"></canvas>
     <div class="scene-title positive">刚体三维姿态<small>q 让刚体绕 u 轴转过 θ</small></div>
-    <div class="scene-title negative">复球面 S² ≅ Ĉ<small>q 同时带着前向、左向与天向轴一起转</small></div>
+    <div class="scene-title negative">单位方向球面 S² ≅ Ĉ<small>球面上每个点代表一个三维方向，q 带动前/左/上三轴一起转</small></div>
     <div class="tag" id="q-tag">u · 转轴</div>
     <div class="tag component-tag" id="parallel-tag">p∥</div>
     <div class="tag component-tag" id="perpendicular-tag">p⊥</div>
@@ -275,10 +275,10 @@
       <div class="encoding-step"><span class="step-number">1</span><div><b>先定下物理动作：</b>让刚体绕单位轴 u 转过 θ 度。<span class="encoding-live" id="encode-motion"></span></div></div>
       <div class="encoding-step"><span class="step-number">2</span><div><b>把角度折半：</b>算 h = θ/2，做出标量 cos h 和带方向的向量 u sin h。<span class="encoding-live" id="encode-half-angle"></span></div></div>
       <div class="encoding-step"><span class="step-number">3</span><div><b>装进四个数：</b>实部放 cos h，虚部放 u sin h。<span class="encoding-live" id="encode-quaternion"></span></div></div>
-      <div class="encoding-step"><span class="step-number">4</span><div><b>左右夹乘转向量：</b>拿 q[0, p]q⁻¹ 作用到任何机体向量 p 上，虚部吐出来的就是转完后的 p′。<span class="encoding-live" id="encode-result"></span></div></div>
+      <div class="encoding-step"><span class="step-number">4</span><div><b>左右夹乘转向量：</b>将 q[0, p]q⁻¹ 作用到向量 p 上，所得纯虚部的三维部分即为转完后的 p′。<span class="encoding-live" id="encode-result"></span></div></div>
     </div>
     <div class="key-answer"><b>为什么非得用半角 θ/2？</b><br>
-      把 c = cos(θ/2)、d = sin(θ/2) 代进 q[0, p]q⁻¹ 展开，左右两回乘法凑出了 c²−d² = cosθ 和 2cd = sinθ，半角自然拼回完整的 θ，算出来跟 Rodrigues 公式分毫不差。半角不是拍脑袋定的规则，而是四元数左右夹乘的代数结果。</div>
+      把 c = cos(θ/2)、d = sin(θ/2) 代进 q[0, p]q⁻¹ 展开，左右两回乘法凑出了 c²−d² = cosθ 和 2cd = sinθ，半角自然拼回完整的 θ，算出来跟 Rodrigues（罗德里格斯）公式分毫不差。半角不是拍脑袋定的规则，而是四元数左右夹乘的代数结果。</div>
     <div class="formula"><b>从 q 解回轴角</b><br>
       已知 q = [w, s]，反算回去就是：<br>
       <code>θ = 2 atan2(‖s‖, w)，u = s / ‖s‖</code><br>
@@ -305,18 +305,18 @@
       <div class="hint">起步时刚体三轴和固定世界轴重合；斜轴 u 代表直接绕一根合成轴转一次。</div>
     </div>
 
-    <div class="section">夹乘到底把 p 怎么转过去的</div>
+    <div class="section">为什么把 p 拆成 p∥ 与 p⊥</div>
     <div class="decomposition">
-      <div><span class="swatch" style="background:#b58ce0"></span><b>p∥：</b>前向 p 落在转轴 u 上的分量，就在铰链轴线上，转动前后纹丝不动。</div>
-      <div><span class="swatch" style="background:#efd052"></span><b>p⊥：</b>垂直于转轴的分量，真正绕轴画圆的是它。</div>
-      <div><span class="swatch" style="background:#69d5d2"></span><b>p′⊥：</b>黄色分量绕 u 扫过 θ 转到青色位置；切线 u×p 决定正方向往哪边拐。</div>
+      <div><span class="swatch" style="background:#b58ce0"></span><b>p∥（平行分量）：</b>p 落在转轴 u 上的投影，如门轴上的点，转动前后保持不动；代入 q[0, p∥]q⁻¹ 时因与 q 虚部同轴可交换，左右两乘恰好抵消。</div>
+      <div><span class="swatch" style="background:#efd052"></span><b>p⊥（垂直分量）：</b>垂直于转轴的分量，真正绕轴旋转的只有它，全程留在垂直于 u 的平面内画圆。</div>
+      <div><span class="swatch" style="background:#69d5d2"></span><b>p′⊥（旋转后垂直分量）：</b>p⊥ 在垂直平面内左乘 q 转过半角 θ/2、右乘 q⁻¹ 再沿同一方向转过半角 θ/2，两回半角叠加成整角 θ；切线 u×p 标出右手正转方向。</div>
     </div>
     <div class="formula"><b>展开夹乘后</b><br>
       p′ = p∥ + p⊥ cosθ + (u × p) sinθ<br>
       = p cosθ + (u × p) sinθ + u(u·p)(1−cosθ)</div>
 
     <div class="section">为什么一定要左右各乘一遍</div>
-    <div class="key-answer">单在左边乘一次 q[0, p]，实部通常不再是 0，结果已经滑出三维向量空间。右边再乘一次 q⁻¹ 并不是让刚体多转一回，而是把实部重新压回 0、保持向量长度不变的共轭收口。</div>
+    <div class="key-answer">单在左边乘一次 q[0, p]，会把 p⊥ 转过半角 θ/2，但结果实部通常不再是 0，已经滑出三维向量空间。右边再乘一次 q⁻¹ 时，q⁻¹ 对非共线的 p⊥ 同样沿原方向继续转过半角 θ/2，并以共轭收口把实部重新压回 0、保持长度不变，同时令共线的 p∥ 左右抵消而保留原值。</div>
     <div class="formula"><b>轴角 → 单位四元数</b><br>
       q = cos(θ/2) + u sin(θ/2) = exp(r/2)</div>
     <div class="formula"><b>旋转三维向量</b><br>
@@ -327,14 +327,14 @@
     <div class="section">常用运算备忘</div>
     <div class="operation"><b>虚数单位</b><span class="equation">i² = j² = k² = ijk = −1；ij = k，jk = i，ki = j；调换顺序变负号。</span></div>
     <div class="operation"><b>乘法</b><span class="equation">[a,A][b,B] = [ab − A·B, aB + bA + A×B]</span>先转 q₁ 再转 q₂，合起来是 q₂q₁。</div>
-    <div class="operation"><b>幂</b><span class="equation">qᵗ = cos(tθ/2) + u sin(tθ/2)</span>用来按比例推进动画进度或做 SLERP 插值。</div>
+    <div class="operation"><b>幂</b><span class="equation">qᵗ = cos(tθ/2) + u sin(tθ/2)</span>用来按比例推进动画进度或做 SLERP（球面线性插值）。</div>
     <div class="operation"><b>共轭与逆</b><span class="equation">q* = [w, −s]；单位四元数里 q⁻¹ = q*</span>代表沿同一根轴反向转回同样角度。</div>
     <div class="operation"><b>不交换示例</b><span class="equation">qₓ(90°)qᵧ(90°) = (0.5, 0.5, 0.5, 0.5)<br>qᵧ(90°)qₓ(90°) = (0.5, 0.5, 0.5, −0.5)</span></div>
 
     <div class="section">图例</div>
     <div class="legend">
       <div><span class="dot" style="background:#f2aa59"></span>左侧参考刚体：由当前四元数 q 驱动</div>
-      <div><span class="dot" style="background:#68cbd2"></span>右侧网格球：三维方向的复球面 S²</div>
+      <div><span class="dot" style="background:#68cbd2"></span>右侧网格球：三维单位方向球面 S²（所有单位方向端点构成的球面）</div>
       <div><span class="dot" style="background:#f2aa59"></span>球面橙色箭头：机体前向 X</div>
       <div><span class="dot" style="background:#72d394"></span>球面绿色箭头：机体左向 Y</div>
       <div><span class="dot" style="background:#78a4ed"></span>球面蓝色箭头：机体天向 Z</div>

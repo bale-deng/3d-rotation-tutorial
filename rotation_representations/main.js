@@ -95,7 +95,7 @@
   const descriptions = {
     lock: '令 Z–Y′–X″ 欧拉角的 pitch 从 0° 走到 90°。左上角能看到世界 yaw 轴 Z_w 与机体 roll 轴 X″_b 逐渐重合；另外三个表示仍保持有效。',
     rotvec: '物体绕固定轴连续转到 220°。物理姿态连续，但主值旋转矢量到达半径 π 的球面后，会跳到对径方向再向球心缩短。',
-    quaternion: '物体绕固定轴转满 360°。四元数从 +1 沿 S³ 大圆走到 −1；起点和终点四元数相反，却表示同一个物理姿态。',
+    quaternion: '物体绕固定轴转满 360°。四元数从 +1 沿四维单位超球面 S³ 的大圆走到 −1；起点和终点四元数相反，却表示同一个物理姿态。',
     regular: '自由选择单位转轴 u 和目标角 θ。四个窗口同步显示当前姿态及三种表示的结构。',
   };
 
@@ -335,19 +335,19 @@
     if (mode === 'lock') {
       rotvecWarning.textContent = '万向锁是欧拉角坐标的奇异性；当前旋转矢量仍是有限值。';
       quaternionNote.textContent = '单位四元数在 pitch = 90° 处仍连续、归一，不会丢失自由度。';
-      phenomenon.innerHTML = `<b>万向锁观察：</b>det J = cos(pitch) = ${fmt(jacobian)}。` +
-        '当它变成 0 时，yaw 轴和 roll 轴重合；R、r、q 的数值仍然有效。';
+      phenomenon.innerHTML = `<b>万向锁观察：</b>速率映射雅可比行列式 det J = cos(pitch) = ${fmt(jacobian)}。` +
+        '它衡量角速度换算到欧拉角变化率的可逆程度，变成 0 时 yaw 轴和 roll 轴重合、反算失效，但 R、r、q 的数值仍然有效。';
     } else if (mode === 'rotvec') {
       const crossed = state.rawAngle > Math.PI;
       rotvecWarning.textContent = crossed
         ? `物理角 ${toDegrees(state.rawAngle).toFixed(1)}° 已越过 π；主值改用反向轴与 ${toDegrees(principal.angle).toFixed(1)}°。`
         : '绿色向量向半径 π 的球面增长；到达边界时 πu 与 −πu 表示同一姿态。';
       quaternionNote.textContent = '同一过程中四元数轨迹连续穿过 w = 0，不需要在 180° 跳变。';
-      phenomenon.innerHTML = '<b>旋转矢量观察：</b>物体运动连续，但主值 r 在 180° 处从球面一点切换到对径点。有限差分会把这次分支切换误认为巨大的导数。';
+      phenomenon.innerHTML = '<b>旋转矢量观察：</b>物体运动连续，但主值 r 在 180° 处从球面一点切换到球面正对面（对径点）。有限差分会把这次分支切换误认为巨大的导数。';
     } else if (mode === 'quaternion') {
       rotvecWarning.textContent = '主值旋转矢量在 180° 处分支；右下四元数大圆轨迹则继续连续前进。';
       quaternionNote.textContent = '转满 360° 时 q 从 +1 走到 −1。q 与 −q 不同，但产生同一个旋转矩阵。';
-      phenomenon.innerHTML = '<b>四元数观察：</b>物理姿态转一整圈回到原点，四元数只走到对径点 −q；需要转 720° 才会回到原四元数。';
+      phenomenon.innerHTML = '<b>四元数观察：</b>物理姿态转一整圈回到原点，四元数只走到球面正对面的 −q（对径点）；需要转 720° 才会回到原四元数。';
     } else {
       rotvecWarning.textContent = principal.angle > Math.PI - 0.02
         ? '接近主值球边界：πu 与 −πu 表示同一姿态。'

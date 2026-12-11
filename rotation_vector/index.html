@@ -26,6 +26,7 @@
   .tag.axis-z { color: #84abed; }
   .tag.rotation-axis { color: #8de1b4; }
   .tag.rotated-vector { color: #ffb96f; }
+  .tag.raw-vector { color: #ffb96f; }
   #scene-hint { position: absolute; left: 18px; bottom: 16px; color: #9facaa;
     font-size: 12px; pointer-events: none; }
   #panel { width: 362px; flex: none; height: 100vh; overflow-y: auto; padding: 22px 23px 32px;
@@ -101,6 +102,7 @@
     <div class="tag rotation-axis" id="axis-u-tag">u · 单位转轴</div>
     <div class="tag rotated-vector" id="rotated-vector-tag">v′ · 旋转后</div>
     <div class="tag" id="vector-tag"></div>
+    <div class="tag raw-vector" id="raw-vector-tag" style="display:none"></div>
     <div id="scene-hint">拖拽旋转视角 · 滚轮缩放</div>
   </div>
   <div id="panel">
@@ -134,12 +136,14 @@
       <button id="play">播放动画</button>
       <button id="reset" class="secondary">回到起点</button>
     </div>
+    <button id="demo-branch" class="secondary" style="width:100%;margin-bottom:10px">演示穿过 180° 分支翻转（0° → 240°）</button>
 
     <div class="section">当前数学量</div>
     <div class="readout" aria-live="polite">
       <div><span>单位轴 u</span><strong id="axis-value"></strong></div>
       <div><span>角度 θ</span><strong id="theta-value"></strong></div>
       <div><span>旋转矢量 r = θu</span><strong id="vector-value"></strong></div>
+      <div><span>主值矢量 r_主（球内）</span><strong id="principal-value"></strong></div>
       <div><span>长度 ‖r‖</span><strong id="length-value"></strong></div>
       <div><span>测试向量 v′</span><strong id="rotated-value"></strong></div>
     </div>
@@ -155,12 +159,13 @@
       <div class="meaning-item"><span class="meaning-symbol">r</span><div><b>压成一根矢量：</b>右边的箭头待在旋转参数空间里，并不推动刚体平移——箭头越长只代表转角越大，碰上半径 π（180°）的虚线球壳后，等价主值就会从球面另一端缩短回来。</div></div>
     </div>
     <p class="note">别被“矢量”两个字骗了：两次有限旋转通常不能直接相加（r₁ + r₂），只有在优化或滤波里做极小步长增量时才近似可加。</p>
-    <div class="formula"><b>Rodrigues 公式</b><br>v′ = v cos θ + (u × v) sin θ + u(u · v)(1 − cos θ)<br>图里取初始前向 v = (1, 0, 0)，左边橙色箭头就是转完之后的 v′。</div>
+    <div class="formula"><b>Rodrigues（罗德里格斯）公式</b><br>v′ = v cos θ + (u × v) sin θ + u(u · v)(1 − cos θ)<br>图里取初始前向 v = (1, 0, 0)，左边橙色箭头就是转完之后的 v′。</div>
     <div class="section">图例</div>
     <div class="legend">
       <div><span class="dot" style="background:#e7a35d"></span>橙色 v′：机体前向转完后的朝向</div>
       <div><span class="dot" style="background:#9da9a3"></span>灰色 v：初始前向（世界 +X）</div>
-      <div><span class="dot" style="background:#81d4d3"></span>青色 r = θu：旋转矢量，虚线球壳半径对应 π（180°）</div>
+      <div><span class="dot" style="background:#81d4d3"></span>青色 r_主：主值旋转矢量（‖r_主‖ ≤ π），超过 180° 时翻转至球面正对面（−u 方向）并缩回原点</div>
+      <div><span class="dot" style="background:#eb8f57"></span>橙色 r_原（>180° 时显示）：未折叠连续矢量 θu，穿出半径 π 虚线球壳</div>
       <div><span class="dot" style="background:#87dcb0"></span>绿色 u：物理空间里的单位旋转轴</div>
       <div>左侧 X_w/Y_w/Z_w 是世界坐标系（Z 指天）；右侧 r_x/r_y/r_z 是旋转矢量参数轴。</div>
     </div>
@@ -172,6 +177,6 @@
 <script src="../shared/webgl-kit.js?v=5"></script>
 <script src="../shared/models.js?v=5"></script>
 <script src="../shared/hud-shell.js?v=5"></script>
-<script src="main.js?v=5"></script>
+<script src="main.js?v=6"></script>
 </body>
 </html>

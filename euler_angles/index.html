@@ -162,7 +162,7 @@
       <div class="readout-row"><span>yaw 第一轴</span><strong>Z_w = (0, 0, 1)</strong></div>
       <div class="readout-row"><span>roll 第三轴 X″</span><strong id="roll-axis-value"></strong></div>
       <div class="readout-row"><span>轴线对齐程度</span><strong id="axis-alignment"></strong></div>
-      <div class="readout-row"><span>速率映射 det J</span><strong id="jacobian-det"></strong></div>
+      <div class="readout-row"><span title="角速度换算到欧拉角变化率的雅可比行列式；为 0 时发生万向锁">速率映射 det J（雅可比行列式）</span><strong id="jacobian-det"></strong></div>
       <div class="readout-row"><span>A/B 矩阵差</span><strong id="matrix-difference"></strong></div>
     </div>
     <div class="matrix-wrap"><span class="matrix-name">R =</span><div class="matrix" id="matrix"></div></div>
@@ -172,8 +172,8 @@
 
     <div class="section">为什么会有 24 种定义</div>
     <div class="convention-grid">
-      <div class="convention-card"><b>12 种轴顺序</b>6 种三轴互异的 Tait–Bryan 顺序（比如 ZYX、XYZ），加上 6 种首尾同轴的 proper Euler 顺序（比如 ZXZ）。</div>
-      <div class="convention-card"><b>× 2 种参考轴</b>intrinsic 每次绕着机体自带、已经跟着转过的轴转；extrinsic 每次绕世界空间不动的固定轴转。两边一乘，共 24 种约定。</div>
+      <div class="convention-card"><b>12 种轴顺序</b>6 种三轴互异的 Tait–Bryan（泰特-布莱恩，三轴互异）顺序（比如 ZYX、XYZ），加上 6 种首尾同轴的 proper Euler（经典欧拉，首尾同轴）顺序（比如 ZXZ）。</div>
+      <div class="convention-card"><b>× 2 种参考轴</b>intrinsic（内禀，绕随动自身轴）每次绕着机体自带、已经跟着转过的轴转；extrinsic（外禀，绕固定世界轴）每次绕世界空间不动的固定轴转。两边一乘，共 24 种约定。</div>
     </div>
     <div class="key-answer">工程里写欧拉角，轴顺序、内禀还是外禀、主动转物体还是被动换坐标、正负方向与角度范围，缺一项都可能算出相反的符号。光写三个名字“yaw/pitch/roll”远不够定下代码里的公式。</div>
 
