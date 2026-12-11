@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ROBOMASTER · 三维旋转与 IMU 姿态解算交互教程</title>
+<title>三维旋转与 IMU 姿态解算交互教程</title>
 <style>
   * { box-sizing: border-box; }
   :root {
@@ -441,19 +441,19 @@
   <section class="hero-band">
     <div class="shell hero">
       <div>
-        <p class="eyebrow">ROBOMASTER · 26国赛版轮腿英雄</p>
-        <h1>从轮腿姿态到<span>旋转数学</span></h1>
-        <p class="lead">写轮腿平衡与云台解算时，旋转矩阵、旋转矢量、四元数和欧拉角经常在代码里打架。这里拿 26 国赛版轮腿英雄作参照——轮足着地，Z 轴指天管偏航，左右腿一高一低算横滚，前后倾仰算俯仰——把四种写法放进同一台车里对照看。</p>
+        <p class="eyebrow">3D ROTATION · IMU ATTITUDE TUTORIAL</p>
+        <h1>三维旋转与<span>姿态解算</span></h1>
+        <p class="lead">从旋转矩阵、旋转矢量、单位四元数到欧拉角，把同一套刚体姿态放进实时三维视图里对照观察：看清坐标系变换、轴角等效、半角编码与万向锁背后的几何规律。</p>
         <div class="hero-actions">
           <a class="btn-pill" href="rotation_representations/">进入总览演示 ›</a>
           <a class="btn-ghost" href="euler_angles/">看欧拉角万向锁</a>
         </div>
       </div>
 
-      <div class="hero-stage" aria-label="26国赛版轮腿英雄机器人三维姿态实时预览">
+      <div class="hero-stage" aria-label="刚体三维姿态实时预览">
         <canvas id="hero-canvas"></canvas>
         <div class="stage-bar">
-          <div class="stage-tag">26国赛版 · 轮腿英雄总装</div>
+          <div class="stage-tag">右手 Z-UP · 实时姿态预览</div>
           <button type="button" class="stage-toggle" id="hero-toggle">暂停旋转</button>
         </div>
         <div class="stage-telemetry">
@@ -469,14 +469,14 @@
     <div class="shell">
       <div class="section-head">
         <h2>六个专题</h2>
-        <p>所有页面都用同一台轮腿英雄作为参考刚体，鼠标拖拽可换视角，右上角可以收起侧边栏。</p>
+        <p>六个专题共享统一的右手 Z-up 参考刚体，拖拽画面可旋转视角，右上角可收起侧边栏。</p>
       </div>
       <div class="bento-grid">
         <a class="bento-card wide" href="rotation_representations/">
           <div>
             <span class="bento-num">01 / OVERVIEW</span>
             <h3>旋转表示总览</h3>
-            <p>四块画面同时看同一台车：上面对照物理朝向与矩阵三列，下面对照旋转矢量 π 主值球和四元数大圆轨迹。</p>
+            <p>四块视图同步联动：上方对照物理朝向与矩阵三列，下方对照旋转矢量 π 主值球和四元数大圆轨迹。</p>
           </div>
           <span class="bento-cta">打开演示 ›</span>
         </a>
@@ -484,7 +484,7 @@
           <div>
             <span class="bento-num">02 / THEOREM</span>
             <h3>欧拉旋转定理</h3>
-            <p>车体绕定点连转三次，最终落下的朝向总能改写成绕某一根固定轴转一次。</p>
+            <p>刚体绕定点连转三次，最终落下的朝向总能改写成绕某一根固定轴转一次。</p>
           </div>
           <span class="bento-cta">打开演示 ›</span>
         </a>
@@ -492,7 +492,7 @@
           <div>
             <span class="bento-num">03 / SO(3)</span>
             <h3>旋转矩阵</h3>
-            <p>矩阵的三列就是车体前、左、上三根轴在世界里的朝向；先 X 后 Y 和先 Y 后 X 停不到同一处。</p>
+            <p>矩阵的三列就是机体前、左、上三根轴在世界系里的朝向；先 X 后 Y 和先 Y 后 X 停不到同一处。</p>
           </div>
           <span class="bento-cta">打开演示 ›</span>
         </a>
@@ -516,7 +516,7 @@
           <div>
             <span class="bento-num">05 / QUATERNION</span>
             <h3>单位四元数</h3>
-            <p>弄清为什么编码要用半角 θ/2，以及车体转整整一圈后 q 为何变成了 −q。</p>
+            <p>弄清为什么编码要用半角 θ/2，以及刚体转整整一圈后 q 为何变成了 −q。</p>
           </div>
           <span class="bento-cta">打开演示 ›</span>
         </a>
@@ -528,7 +528,7 @@
     <div class="shell">
       <div class="section-head">
         <h2>四种姿态表示工程对比</h2>
-        <p>在机器人 IMU 解算、云台控制与状态估计中，各种参数化方法各有适用场景。</p>
+        <p>在 IMU 姿态解算、状态估计与三维图形计算中，不同参数化方式各有适用场景。</p>
       </div>
       <div class="compare"><table>
         <thead><tr><th>表示方法</th><th>参数维度与约束</th><th>核心优势</th><th>工程限制</th><th>典型应用</th></tr></thead>
@@ -536,7 +536,7 @@
           <tr><td>旋转矩阵 R ∈ SO(3)</td><td>9 个数，6 个正交约束</td><td>直接旋转向量；无姿态奇异点</td><td>参数冗余；积分后需正交化</td><td>坐标系变换、点云批量变换</td></tr>
           <tr><td>旋转矢量 r = θu</td><td>3 个数（无约束）</td><td>最紧凑；切空间误差更新自然</td><td>‖r‖ = π 处有主值分支跳变</td><td>ESKF 误差状态、李代数优化</td></tr>
           <tr><td>单位四元数 q ∈ S³</td><td>4 个数，1 个单位约束</td><td>插值平滑；无万向锁奇异</td><td>q 与 −q 表示同一姿态</td><td>IMU 姿态解算、SLERP 插值</td></tr>
-          <tr><td>欧拉角 (ψ, θ, φ)</td><td>3 个角度</td><td>直观易读；方便遥控与限位</td><td>依赖旋转次序；pitch=±90° 锁死</td><td>上位机显示、云台限位</td></tr>
+          <tr><td>欧拉角 (ψ, θ, φ)</td><td>3 个角度</td><td>直观易读；方便遥控与限位</td><td>依赖旋转次序；pitch=±90° 锁死</td><td>上位机显示、角度限位</td></tr>
         </tbody>
       </table></div>
 
@@ -552,8 +552,8 @@
 
 <footer>
   <div class="footer-inner">
-    <span>ROBOMASTER · 三维旋转与 IMU 姿态解算交互教程</span>
-    <span>轮腿英雄 26 国赛版参考模型 · WebGL 静态站点</span>
+    <span>三维旋转与 IMU 姿态解算交互教程</span>
+    <span>原生 HTML / CSS / JavaScript / WebGL 静态站点</span>
   </div>
 </footer>
 

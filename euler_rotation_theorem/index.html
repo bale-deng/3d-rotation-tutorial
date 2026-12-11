@@ -129,21 +129,21 @@
     </div>
     </div>
     <div class="hud-tab-pane" data-tab="theory">
-    <div class="theorem-box">轮腿绕固定中心连转好几次，最后停下来的那个朝向，总能写成绕某一根不动的轴一次转到位。左右两边起点和终点完全一致，只是中间走的路径不同。</div>
+    <div class="theorem-box">刚体绕固定中心连续旋转多次，最终停下来的朝向总能写成绕某一根固定轴一次转到位。左右两边起点和终点完全一致，只是中间走的路径不同。</div>
     <div class="section-title">怎么从物理上看</div>
     <div class="meaning-list">
-      <div class="meaning-item"><span class="meaning-symbol">●</span><div><b>中心固定不动：</b>车体只能改朝向，不平移；质心就是这个固定点。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">●</span><div><b>中心固定不动：</b>刚体只改朝向，不发生平移；原点就是这个固定点。</div></div>
       <div class="meaning-item"><span class="meaning-symbol">↗</span><div><b>必有一根不动轴：</b>右边绿色的 u_eq 就是这根等效轴；一次转动里，落在这根轴上的点原地不动，其余点绕着它画圆弧。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">≡</span><div><b>只保初态和终态：</b>左边分三步转、右边一步转到位，停下来时车头炮管指向一模一样；但过程里电机角速度、耗时和受力完全不一样。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">!</span><div><b>等效轴概括的是总结果：</b>不能拿它反推车体在连续三步里一直绕绿轴转。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">≡</span><div><b>只保初态和终态：</b>左边分三步转、右边一步转到位，停下来时姿态朝向一模一样；但过程里角速度、耗时与路径完全不同。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">!</span><div><b>等效轴概括的是总结果：</b>不能拿它反推刚体在连续三步里一直绕绿轴转。</div></div>
     </div>
-    <div class="convention">欧拉角只是把姿态拆成三次指定轴旋转的写法，欧拉旋转定理则保证这三次合成完的结果，必然等价于一次轴角旋转。轮腿平时轮足着地、Z 指天、X 朝前，按 Z → Y → X 顺序转，刚好对应先原地转向（偏航），再前后俯仰，最后由左右腿高低差带出横滚。<div class="formula" id="matrix-order"></div>同样的矩阵乘积，也可以看成绕地面不动的世界轴按 X → Y → Z 反着顺序转，写代码时两套定义切忌混在一起。</div>
+    <div class="convention">欧拉角只是把姿态拆成三次指定轴旋转的写法，欧拉旋转定理则保证这三次合成完的结果，必然等价于一次轴角旋转。在右手 Z-up 约定（Z 向上、X 向前、Y 向左）下，按 Z → Y → X 顺序转，刚好对应先偏航（yaw），再俯仰（pitch），最后横滚（roll）。<div class="formula" id="matrix-order"></div>同样的矩阵乘积，也可以看成绕地面不动的世界轴按 X → Y → Z 反着顺序转，写代码时两套定义切忌混在一起。</div>
     <div class="section-title">图例</div>
     <div class="legend">
-      <div><span class="dot" style="background:#f3a440"></span>橙色车体：按选定顺序连转三次</div>
-      <div><span class="dot" style="background:#5d9fc9"></span>原色车体：只绕等效轴转一次</div>
+      <div><span class="dot" style="background:#f3a440"></span>橙色刚体：按选定顺序连转三次</div>
+      <div><span class="dot" style="background:#5d9fc9"></span>原色刚体：只绕等效轴转一次</div>
       <div><span class="dot" style="background:#86e7b7"></span>绿色 u_eq：算出来的等效固定轴</div>
-      <div><span class="dot" style="background:#f3a440"></span>橙色车体轴：左边当前这一步正在绕的轴，会跟着车体转</div>
+      <div><span class="dot" style="background:#f3a440"></span>橙色机体轴：左边当前这一步正在绕的轴，会跟着刚体转</div>
       <div>红 / 绿 / 蓝 X_w/Y_w/Z_w：地面固定世界轴（Z 指天）</div>
     </div>
     </div>

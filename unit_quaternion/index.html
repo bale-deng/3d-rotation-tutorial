@@ -153,7 +153,7 @@
 <div id="app">
   <div id="scene">
     <canvas id="glcanvas" aria-label="单位四元数与真实三维旋转动画"></canvas>
-    <div class="scene-title positive">轮腿三维姿态<small>q 让轮腿绕 u 轴转过 θ</small></div>
+    <div class="scene-title positive">刚体三维姿态<small>q 让刚体绕 u 轴转过 θ</small></div>
     <div class="scene-title negative">复球面 S² ≅ Ĉ<small>q 同时带着前向、左向与天向轴一起转</small></div>
     <div class="tag" id="q-tag">u · 转轴</div>
     <div class="tag component-tag" id="parallel-tag">p∥</div>
@@ -162,10 +162,10 @@
     <div class="tag axis-tag" id="axis-x-tag">X_b · roll</div>
     <div class="tag axis-tag" id="axis-y-tag">Y_b · pitch</div>
     <div class="tag axis-tag" id="axis-z-tag">Z_b · yaw</div>
-    <div class="tag" id="input-vector-tag" style="color:#b8c3bf">p · 初始机头</div>
-    <div class="tag" id="output-vector-tag" style="color:#ffbd6b">p′ · 旋转后机头</div>
-    <div class="tag" id="sphere-x-tag" style="color:#ffbd6b">机头方向</div>
-    <div class="tag" id="sphere-y-tag" style="color:#84dda0">机翼方向</div>
+    <div class="tag" id="input-vector-tag" style="color:#b8c3bf">p · 初始前向</div>
+    <div class="tag" id="output-vector-tag" style="color:#ffbd6b">p′ · 旋转后前向</div>
+    <div class="tag" id="sphere-x-tag" style="color:#ffbd6b">前向 X</div>
+    <div class="tag" id="sphere-y-tag" style="color:#84dda0">左向 Y</div>
     <div class="tag" id="sphere-z-tag" style="color:#87aef1">上方向</div>
     <div class="tag" id="sphere-w-tag" style="color:#9ce4dd">w 控制球面转角</div>
     <div class="encoding-visual" aria-label="真实旋转角与四元数半角的同步可视化">
@@ -261,35 +261,35 @@
     </div>
     </div>
     <div class="hud-tab-pane" data-tab="theory">
-    <p class="definition">四元数写成 <strong>q = w + xi + yj + zk = [w, s]</strong>，其中 <strong>s = (x, y, z)</strong> 是虚部。只要保持长度 <strong>‖q‖ = 1</strong>，它就干净、无奇异点地存下了车体的一次三维转动。</p>
+    <p class="definition">四元数写成 <strong>q = w + xi + yj + zk = [w, s]</strong>，其中 <strong>s = (x, y, z)</strong> 是虚部。只要保持长度 <strong>‖q‖ = 1</strong>，它就干净、无奇异点地存下了刚体的一次三维转动。</p>
 
     <div class="notation-box">
       <div><b>q = [w, s]</b> 管怎么转；w 和 s 都是旋转参数。</div>
-      <div><b>p = (1, 0, 0)</b> 是轮腿初始炮管正前方（+X）；灰箭头是转前的前向 p，橙色箭头是转完后的 p′。</div>
+      <div><b>p = (1, 0, 0)</b> 是机体初始前向（+X）；灰箭头是转前的前向 p，橙色箭头是转完后的 p′。</div>
     </div>
     <div class="key-answer"><b>实部 w 在复球面中是什么？</b><br>
       右边那个球面只用来放三维方向，w 并不画成球上的第四条轴。q 住在四维单位超球面 S³ 里，像一个总开关那样去转动右边的复球面：w = cos(θ/2) 定下转角大小，虚部 s 的方向定下转轴。</div>
 
     <div class="section">单位四元数怎样编进一次转动</div>
     <div class="encoding-steps">
-      <div class="encoding-step"><span class="step-number">1</span><div><b>先定下物理动作：</b>让车体绕单位轴 u 转过 θ 度。<span class="encoding-live" id="encode-motion"></span></div></div>
+      <div class="encoding-step"><span class="step-number">1</span><div><b>先定下物理动作：</b>让刚体绕单位轴 u 转过 θ 度。<span class="encoding-live" id="encode-motion"></span></div></div>
       <div class="encoding-step"><span class="step-number">2</span><div><b>把角度折半：</b>算 h = θ/2，做出标量 cos h 和带方向的向量 u sin h。<span class="encoding-live" id="encode-half-angle"></span></div></div>
       <div class="encoding-step"><span class="step-number">3</span><div><b>装进四个数：</b>实部放 cos h，虚部放 u sin h。<span class="encoding-live" id="encode-quaternion"></span></div></div>
-      <div class="encoding-step"><span class="step-number">4</span><div><b>左右夹乘转向量：</b>拿 q[0, p]q⁻¹ 作用到任何车体向量 p 上，虚部吐出来的就是转完后的 p′。<span class="encoding-live" id="encode-result"></span></div></div>
+      <div class="encoding-step"><span class="step-number">4</span><div><b>左右夹乘转向量：</b>拿 q[0, p]q⁻¹ 作用到任何机体向量 p 上，虚部吐出来的就是转完后的 p′。<span class="encoding-live" id="encode-result"></span></div></div>
     </div>
     <div class="key-answer"><b>为什么非得用半角 θ/2？</b><br>
       把 c = cos(θ/2)、d = sin(θ/2) 代进 q[0, p]q⁻¹ 展开，左右两回乘法凑出了 c²−d² = cosθ 和 2cd = sinθ，半角自然拼回完整的 θ，算出来跟 Rodrigues 公式分毫不差。半角不是拍脑袋定的规则，而是四元数左右夹乘的代数结果。</div>
     <div class="formula"><b>从 q 解回轴角</b><br>
       已知 q = [w, s]，反算回去就是：<br>
       <code>θ = 2 atan2(‖s‖, w)，u = s / ‖s‖</code><br>
-      ‖s‖ = 0 时表示车体没转；由于 q 和 −q 算出的轴角代表同一个动作，IMU 解算里只要让相邻两帧点积为正，就不会发生符号跳变。</div>
+      ‖s‖ = 0 时表示刚体未旋转；由于 q 和 −q 算出的轴角代表同一个动作，IMU 解算里只要让相邻两帧点积为正，就不会发生符号跳变。</div>
 
     <div class="section">四个分量的实际分工</div>
     <div class="meaning-list">
-      <div class="meaning-item"><span class="meaning-symbol">w</span><div><b>实部 w = cos(θ/2)：</b>只带角度余弦，单看一个 w 推不动车身，也记不住已经多转了几整圈，必须配合虚部 s 才算完整旋转。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">w</span><div><b>实部 w = cos(θ/2)：</b>只带角度余弦，单看一个 w 推不动刚体，也记不住已经多转了几整圈，必须配合虚部 s 才算完整旋转。</div></div>
       <div class="meaning-item"><span class="meaning-symbol">s=(x,y,z)</span><div><b>虚部 s = u sin(θ/2)：</b>在 0°～360° 区间内方向就是转轴，长度等于 |sin(θ/2)|。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">‖q‖=1</span><div><b>单位约束：</b>w²+x²+y²+z² = 1，保证车体只改朝向不缩放；IMU 积分每步后都要归一化。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">±q</span><div><b>双覆盖：</b>q 和 −q 四个数全反号，可夹乘公式里一前一后乘了两遍，负号正好抵消，所以对应的车体姿态完全一致。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">‖q‖=1</span><div><b>单位约束：</b>w²+x²+y²+z² = 1，保证刚体只改朝向不缩放；IMU 积分每步后都要归一化。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">±q</span><div><b>双覆盖：</b>q 和 −q 四个数全反号，可夹乘公式里一前一后乘了两遍，负号正好抵消，所以对应的刚体姿态完全一致。</div></div>
     </div>
     <div class="angle-examples" aria-label="实部与旋转角示例">
       <div class="angle-example"><b>θ = 0°</b>w = 1<br>未转动</div>
@@ -299,10 +299,10 @@
     </div>
 
     <div class="axis-purpose">
-      <div><span class="swatch" style="background:#ea7770"></span><b>X 轴（炮管前向）：</b>绕它转就是左右腿高低差引起的横滚 roll。</div>
-      <div><span class="swatch" style="background:#72d394"></span><b>Y 轴（轮轴左向）：</b>绕它转就是轮腿前后倾仰 pitch。</div>
-      <div><span class="swatch" style="background:#78a4ed"></span><b>Z 轴（竖直指天）：</b>绕它转就是原地转向的偏航 yaw。</div>
-      <div class="hint">起步时车体三轴和地面世界轴重合；斜轴 u 代表直接绕一根合成轴转一次。</div>
+      <div><span class="swatch" style="background:#ea7770"></span><b>X 轴（机体前向）：</b>绕它转对应横滚 roll。</div>
+      <div><span class="swatch" style="background:#72d394"></span><b>Y 轴（机体左向）：</b>绕它转对应俯仰 pitch。</div>
+      <div><span class="swatch" style="background:#78a4ed"></span><b>Z 轴（竖直指天）：</b>绕它转对应偏航 yaw。</div>
+      <div class="hint">起步时刚体三轴和固定世界轴重合；斜轴 u 代表直接绕一根合成轴转一次。</div>
     </div>
 
     <div class="section">夹乘到底把 p 怎么转过去的</div>
@@ -316,7 +316,7 @@
       = p cosθ + (u × p) sinθ + u(u·p)(1−cosθ)</div>
 
     <div class="section">为什么一定要左右各乘一遍</div>
-    <div class="key-answer">单在左边乘一次 q[0, p]，实部通常不再是 0，结果已经滑出三维向量空间。右边再乘一次 q⁻¹ 并不是让车体多转一回，而是把实部重新压回 0、保持向量长度不变的共轭收口。</div>
+    <div class="key-answer">单在左边乘一次 q[0, p]，实部通常不再是 0，结果已经滑出三维向量空间。右边再乘一次 q⁻¹ 并不是让刚体多转一回，而是把实部重新压回 0、保持向量长度不变的共轭收口。</div>
     <div class="formula"><b>轴角 → 单位四元数</b><br>
       q = cos(θ/2) + u sin(θ/2) = exp(r/2)</div>
     <div class="formula"><b>旋转三维向量</b><br>
@@ -333,11 +333,11 @@
 
     <div class="section">图例</div>
     <div class="legend">
-      <div><span class="dot" style="background:#f2aa59"></span>左侧轮腿：由当前四元数 q 驱动</div>
+      <div><span class="dot" style="background:#f2aa59"></span>左侧参考刚体：由当前四元数 q 驱动</div>
       <div><span class="dot" style="background:#68cbd2"></span>右侧网格球：三维方向的复球面 S²</div>
-      <div><span class="dot" style="background:#f2aa59"></span>球面橙色箭头：车体前向 X</div>
-      <div><span class="dot" style="background:#72d394"></span>球面绿色箭头：车体左向 Y</div>
-      <div><span class="dot" style="background:#78a4ed"></span>球面蓝色箭头：车体天向 Z</div>
+      <div><span class="dot" style="background:#f2aa59"></span>球面橙色箭头：机体前向 X</div>
+      <div><span class="dot" style="background:#72d394"></span>球面绿色箭头：机体左向 Y</div>
+      <div><span class="dot" style="background:#78a4ed"></span>球面蓝色箭头：机体天向 Z</div>
       <div><span class="dot" style="background:#87dcb0"></span>绿色箭头：单位旋转轴 u</div>
       <div><span class="dot" style="background:#9da9a3"></span>灰色箭头：旋转前的前向 p</div>
       <div><span class="dot" style="background:#b58ce0"></span>紫色：平行分量 p∥</div>

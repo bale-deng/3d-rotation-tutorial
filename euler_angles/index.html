@@ -130,13 +130,13 @@
     <p class="subtitle">Euler angles · intrinsic Z–Y′–X″</p>
     <div class="hud-tab-pane" data-tab="control">
     <div class="section">交互参数</div>
-    <div class="slider-head"><span>yaw ψ · 绕 Z（轮足转向，指天轴）</span><output id="yaw-value">+0°</output></div>
+    <div class="slider-head"><span>yaw ψ · 绕 Z（偏航）</span><output id="yaw-value">+0°</output></div>
     <input id="yaw" type="range" min="-180" max="180" value="0" step="1" aria-label="yaw 航向角">
-    <div class="slider-head"><span>pitch θ · 绕 Y′（前后倾仰）</span><output id="pitch-value">+0°</output></div>
+    <div class="slider-head"><span>pitch θ · 绕 Y′（俯仰）</span><output id="pitch-value">+0°</output></div>
     <input id="pitch" type="range" min="-90" max="90" value="0" step="1" aria-label="pitch 俯仰角">
-    <div class="slider-head"><span>roll φ · 绕 X″（左右腿高度差横滚）</span><output id="roll-value">+0°</output></div>
+    <div class="slider-head"><span>roll φ · 绕 X″（横滚）</span><output id="roll-value">+0°</output></div>
     <input id="roll" type="range" min="-180" max="180" value="0" step="1" aria-label="roll 横滚角">
-    <div class="axis-purpose">按右手定则旋转。初始时轮足着地，Z 轴竖直指天。把 pitch 推近 ±90°（比如前仰栽倒），右侧两根转轴便会拧成同一条线，两组不同的欧拉角会落在同一个车身朝向上。</div>
+    <div class="axis-purpose">按右手定则旋转（初始 Z 轴竖直指天）。把 pitch 推近 ±90° 时，第一轴与第三轴会拧成同一条线，两组不同的欧拉角会落在同一个刚体朝向上。</div>
     <div class="preset-row">
       <button id="normal">普通姿态</button>
       <button id="lock-positive" class="lock">锁定 +90°</button>
@@ -168,12 +168,12 @@
     <div class="matrix-wrap"><span class="matrix-name">R =</span><div class="matrix" id="matrix"></div></div>
     </div>
     <div class="hud-tab-pane" data-tab="theory">
-    <p class="definition">欧拉角把一次三维转动拆成三次按顺序执行的单轴旋转。轮腿默认按体坐标系 Z–Y′–X″ 约定：轮足平踩地面时，先绕指天的 Z 轴偏航（原地转弯），再绕转过去后的 Y′ 轮轴俯仰（加速前倾或刹车后仰），最后绕炮管指向的 X″ 轴横滚（左右腿伸出长度不同引起的侧倾）。</p>
+    <p class="definition">欧拉角把一次三维转动拆成三次按顺序执行的单轴旋转。这里按右手 Z-up 机体坐标系内禀 Z–Y′–X″ 约定：先绕指天的 Z 轴偏航（yaw），再绕转过去后的 Y′ 轴俯仰（pitch），最后绕新前向的 X″ 轴横滚（roll）。</p>
 
     <div class="section">为什么会有 24 种定义</div>
     <div class="convention-grid">
       <div class="convention-card"><b>12 种轴顺序</b>6 种三轴互异的 Tait–Bryan 顺序（比如 ZYX、XYZ），加上 6 种首尾同轴的 proper Euler 顺序（比如 ZXZ）。</div>
-      <div class="convention-card"><b>× 2 种参考轴</b>intrinsic 每次绕着车体自带、已经跟着转过的轴转；extrinsic 每次绕地面不动的固定轴转。两边一乘，共 24 种约定。</div>
+      <div class="convention-card"><b>× 2 种参考轴</b>intrinsic 每次绕着机体自带、已经跟着转过的轴转；extrinsic 每次绕世界空间不动的固定轴转。两边一乘，共 24 种约定。</div>
     </div>
     <div class="key-answer">工程里写欧拉角，轴顺序、内禀还是外禀、主动转物体还是被动换坐标、正负方向与角度范围，缺一项都可能算出相反的符号。光写三个名字“yaw/pitch/roll”远不够定下代码里的公式。</div>
 
@@ -197,8 +197,8 @@ sψ  cψ 0
     </div>
 
     <div class="formula"><b>pitch = ±90° 为何锁死？</b><br>
-      当车体前仰整整 90°（pitch = +90°）时，炮管指的 X″_b 轴正好朝向地心，和指天的世界 Z_w 轴反向重合（<code>X″_b = −Z_w</code>）。第三步横滚和第一步偏航都在绕同一根竖直轴转动，矩阵里只剩下差值 <code>ψ − φ</code>——你同时给 ψ 和 φ 加上 35°，车身朝向纹丝不动。pitch = −90° 时两轴同向重合，矩阵只认和值 <code>ψ + φ</code>。</div>
-    <div class="key-answer">万向锁丢掉的是三个角之间的独立性，车身自己在三维空间里的转法并没有少一种。只是在 ±90° 这道坎上，偏航和横滚对姿态产生了同一个方向的作用，从角速度反算欧拉角微分时矩阵会奇异。</div>
+      当机体俯仰整整 +90°（pitch = +90°）时，前向轴 X″_b 正好竖直朝下，和指天的世界 Z_w 轴反向重合（<code>X″_b = −Z_w</code>）。第三步横滚和第一步偏航都在绕同一根竖直轴转动，矩阵里只剩下差值 <code>ψ − φ</code>——你同时给 ψ 和 φ 加上 35°，刚体朝向纹丝不动。pitch = −90° 时两轴同向重合，矩阵只认和值 <code>ψ + φ</code>。</div>
+    <div class="key-answer">万向锁丢掉的是三个角之间的独立性，刚体自己在三维空间里的转法并没有少一种。只是在 ±90° 这道坎上，偏航和横滚对姿态产生了同一个方向的作用，从角速度反算欧拉角微分时矩阵会奇异。</div>
 
     <div class="section">周期性与等价参数</div>
     <div class="formula">除了每个角转满 2π 会绕回来，ZYX 还满足：<br>
@@ -209,16 +209,16 @@ sψ  cψ 0
     <ul class="warning-list">
       <li><b>多解与跳变：</b>角度绕过 180° 边界会突然翻号，同一个姿态在分支附近可能对应几组截然不同的角度。</li>
       <li><b>奇异放大：</b>pitch 越靠近 ±90°，从陀螺仪角速度换算成欧拉角变化率就越病态，微小噪声会被放得很大。</li>
-      <li><b>习惯分工：</b>飞控与平衡电控内部通常用四元数或旋转矩阵做积分和滤波，最后只在人机界面或云台限位时转成欧拉角给人看。</li>
+      <li><b>习惯分工：</b>姿态解算与控制内部通常用四元数或旋转矩阵做积分和滤波，最后只在人机界面或角度限位时转成欧拉角给人看。</li>
     </ul>
 
     <div class="section">图例</div>
     <div class="legend">
-      <div><span class="dot" style="background:#ea7770"></span>红 / 绿 / 蓝：当前车体 X_b（前）/ Y_b（左）/ Z_b（天）三轴</div>
+      <div><span class="dot" style="background:#ea7770"></span>红 / 绿 / 蓝：当前机体 X_b（前）/ Y_b（左）/ Z_b（天）三轴</div>
       <div><span class="dot" style="background:#f2b45f"></span>橙色：第一步固定的指天轴 Z_w（yaw）</div>
-      <div><span class="dot" style="background:#69d5d2"></span>青色：第三步的车体前向轴 X″_b（roll）</div>
-      <div><span class="dot" style="background:#f2aa59"></span>右侧橙色车体 A：当前滑块给定的 ψ、θ、φ</div>
-      <div><span class="dot" style="background:#69cbd2"></span>右侧青色车体 B：改过 yaw 和 roll 后的对照姿态</div>
+      <div><span class="dot" style="background:#69d5d2"></span>青色：第三步的机体前向轴 X″_b（roll）</div>
+      <div><span class="dot" style="background:#f2aa59"></span>右侧橙色刚体 A：当前滑块给定的 ψ、θ、φ</div>
+      <div><span class="dot" style="background:#69cbd2"></span>右侧青色刚体 B：改过 yaw 和 roll 后的对照姿态</div>
     </div>
     </div>
   </aside>

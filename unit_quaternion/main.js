@@ -231,7 +231,7 @@
       `(w, sin h) = (${fmt(q[0])}, ${fmt(Math.sin(halfAngle))})`;
     let caption = `物体转 ${degrees.toFixed(1)}° 时，四元数点只沿单位圆走 ${(degrees / 2).toFixed(1)}°。`;
     if (Math.abs(degrees - 360) < 0.2) {
-      caption += ' 现在左侧机头已回到起点，但右侧 q 位于圆的对面：q = −1。';
+      caption += ' 现在左侧刚体已回到起点，但右侧 q 位于圆的对面：q = −1。';
     } else if (Math.abs(degrees - 720) < 0.2) {
       caption += ' 现在物体转了两圈，q 也终于走完一圈回到 +1。';
     }
@@ -284,7 +284,7 @@
     } else if (Math.abs(physicalTurns - 2) < 0.002) {
       explanation += ' 当前转满 720°，物体和四元数 q 都回到了各自起点。';
     } else {
-      explanation += ' 在右侧复球面上，q 会同时移动机头、机翼和上方向；−q 产生完全相同的三个终点。';
+      explanation += ' 在右侧复球面上，q 会同时移动前向、左向和上方向；−q 产生完全相同的三个终点。';
     }
     document.getElementById('same-rotation').innerHTML = explanation;
   }

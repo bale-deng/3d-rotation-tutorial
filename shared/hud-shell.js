@@ -6,7 +6,7 @@ window.RMHudShellLoaded = true;
 
 window.RMViewport = (() => {
   const PAGES = [
-    { path: '../index.html', key: 'home', number: '00', short: '首页', title: '姿态与旋转讲解首页', subtitle: '轮腿英雄 IMU 姿态演示' },
+    { path: '../index.html', key: 'home', number: '00', short: '首页', title: '姿态与旋转讲解首页', subtitle: '三维旋转与姿态解算' },
     { path: '../rotation_representations/', key: 'rotation_representations', number: '01', short: '表示总览', title: '旋转表示总览', subtitle: '矩阵、旋转矢量、四元数与奇异性' },
     { path: '../euler_rotation_theorem/', key: 'euler_rotation_theorem', number: '02', short: '欧拉定理', title: '欧拉旋转定理', subtitle: '任意三维旋转等价于定轴旋转' },
     { path: '../rotation_matrix/', key: 'rotation_matrix', number: '03', short: '旋转矩阵', title: '旋转矩阵', subtitle: '基向量、正交约束与旋转次序' },
@@ -90,7 +90,7 @@ window.RMViewport = (() => {
 
     const hint = document.getElementById('scene-hint') || document.getElementById('hint');
     if (hint) {
-      hint.textContent = '左键拖拽旋转视角 · 滚轮缩放 · 26国赛版轮腿英雄参考模型';
+      hint.textContent = '左键拖拽旋转视角 · 滚轮缩放';
     }
 
     const navLinksHtml = PAGES.slice(1).map((p, i) => {
