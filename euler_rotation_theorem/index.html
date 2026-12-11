@@ -90,6 +90,7 @@
     #hint { bottom: 10px; left: 12px; font-size: 11px; }
   }
 </style>
+<link rel="stylesheet" href="../shared/hud-shell.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -112,15 +113,7 @@
   <div id="panel">
     <h1>欧拉旋转定理</h1>
     <div class="subtitle">Euler's Rotation Theorem</div>
-    <div class="theorem-box">任意绕定点的<b>多次连续旋转</b>，其合成效果等价于绕<b>某一固定轴</b>转过<b>某一角度</b>的单次旋转。两侧的<b>终点姿态相同</b>，中间路径不必相同。</div>
-    <div class="section-title">怎样理解它的物理意义？</div>
-    <div class="meaning-list">
-      <div class="meaning-item"><span class="meaning-symbol">●</span><div><b>前提是有一个固定点：</b>物体只能改变朝向，不能整体平移。飞机中心就是演示中的固定点。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">↗</span><div><b>总能找到一根等效不动轴：</b>最终旋转时，这条轴上的点不动；其他点在垂直于轴的平面内绕圆弧。绿色箭头就是这根轴。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">≡</span><div><b>等价只针对初态和终态：</b>左侧分三段转、右侧一次转，最后姿态相同；但经过的路径、瞬时角速度、耗时和受力不一定相同。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">!</span><div><b>等效轴不是整个过程的真实转轴：</b>它概括的是合成后的有限旋转，不能据此断言物体在运动过程中始终绕绿色轴转动。</div></div>
-    </div>
-    <div class="convention"><strong>定理不等于欧拉角：</strong>欧拉角用三次指定轴旋转描述姿态；欧拉旋转定理则保证这三次旋转的合成结果一定能改写成一次轴角旋转。<br><strong>为什么常用 ZYX？</strong>在 Z 向上、X 指向机头的约定下，先绕自身 Z 轴改变航向（偏航），再绕转动后的 Y 轴抬头或低头（俯仰），最后绕转动后的 X 轴倾斜机翼（横滚）。这便于按“航向 → 俯仰 → 滚转”描述姿态；它是常用约定，并非唯一正确的顺序。<div class="formula" id="matrix-order"></div>同一矩阵也可解释为绕固定世界轴依次 X → Y → Z；两种轴的定义不能混用。</div>
+    <div class="hud-tab-pane" data-tab="control">
     <div class="section-title">机体系旋转：默认 Z → Y → X</div>
     <div class="order" id="rotation-order" aria-label="旋转执行顺序"></div>
     <div class="direction-note">后续旋转轴随机体一起转动；从轴的正端看向原点：正角 ↺ 逆时针，负角 ↻ 顺时针。</div>
@@ -134,19 +127,33 @@
       <button id="btn-play">播放演示</button>
       <button id="btn-reset" class="secondary">重置进度</button>
     </div>
+    </div>
+    <div class="hud-tab-pane" data-tab="theory">
+    <div class="theorem-box">轮腿车绕固定中心连转好几次，最后停下来的那个朝向，总能写成绕某一根不动的轴一次转到位。左右两边起点和终点完全一致，只是中间走的路径不同。</div>
+    <div class="section-title">怎么从物理上看</div>
+    <div class="meaning-list">
+      <div class="meaning-item"><span class="meaning-symbol">●</span><div><b>中心固定不动：</b>车体只能改朝向，不平移；质心就是这个固定点。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">↗</span><div><b>必有一根不动轴：</b>右边绿色的 u_eq 就是这根等效轴；一次转动里，落在这根轴上的点原地不动，其余点绕着它画圆弧。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">≡</span><div><b>只保初态和终态：</b>左边分三步转、右边一步转到位，停下来时车头炮管指向一模一样；但过程里电机角速度、耗时和受力完全不一样。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">!</span><div><b>等效轴概括的是总结果：</b>不能拿它反推车体在连续三步里一直绕绿轴转。</div></div>
+    </div>
+    <div class="convention">欧拉角只是把姿态拆成三次指定轴旋转的写法，欧拉旋转定理则保证这三次合成完的结果，必然等价于一次轴角旋转。轮腿车平时轮足着地、Z 指天、X 朝前，按 Z → Y → X 顺序转，刚好对应先原地转向（偏航），再前后俯仰，最后由左右腿高低差带出横滚。<div class="formula" id="matrix-order"></div>同样的矩阵乘积，也可以看成绕地面不动的世界轴按 X → Y → Z 反着顺序转，写代码时两套定义切忌混在一起。</div>
     <div class="section-title">图例</div>
     <div class="legend">
-      <div><span class="dot" style="background:#f3a440"></span>橙色飞机：依次做三次旋转</div>
-      <div><span class="dot" style="background:#5d9fc9"></span>彩色飞机：单次等价旋转</div>
-      <div><span class="dot" style="background:#86e7b7"></span>绿色 u_eq：合成结果对应的等效固定轴</div>
-      <div><span class="dot" style="background:#f3a440"></span>橙色机体系轴：左侧当前这一步实际使用的转轴，会随机体转动</div>
-      <div>红 / 绿 / 蓝 X_w/Y_w/Z_w：固定世界坐标轴（Z 向上）</div>
+      <div><span class="dot" style="background:#f3a440"></span>橙色车体：按选定顺序连转三次</div>
+      <div><span class="dot" style="background:#5d9fc9"></span>原色车体：只绕等效轴转一次</div>
+      <div><span class="dot" style="background:#86e7b7"></span>绿色 u_eq：算出来的等效固定轴</div>
+      <div><span class="dot" style="background:#f3a440"></span>橙色车体轴：左边当前这一步正在绕的轴，会跟着车体转</div>
+      <div>红 / 绿 / 蓝 X_w/Y_w/Z_w：地面固定世界轴（Z 指天）</div>
+    </div>
     </div>
   </div>
 </div>
 <script src="mat4.js"></script>
 <script src="geometry.js"></script>
-<script src="main.js"></script>
-<script src="../site-nav.js"></script>
+<script src="../shared/webgl-kit.js?v=5"></script>
+<script src="../shared/models.js?v=5"></script>
+<script src="../shared/hud-shell.js?v=5"></script>
+<script src="main.js?v=5"></script>
 </body>
 </html>

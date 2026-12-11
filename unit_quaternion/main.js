@@ -8,53 +8,8 @@
     return;
   }
 
-  const vertexSource = `
-    attribute vec3 aPosition, aNormal, aColor;
-    uniform mat4 uProjection, uView, uModel;
-    uniform float uUnlit;
-    varying vec3 vColor;
-    void main() {
-      vec3 n = normalize(mat3(uModel) * aNormal);
-      float diffuse = 0.56 + 0.44 * max(dot(n, normalize(vec3(0.35, 0.8, 0.6))), 0.0);
-      vColor = aColor * mix(diffuse, 1.0, uUnlit);
-      gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
-    }`;
-  const fragmentSource = `precision mediump float; varying vec3 vColor;
-    void main() { gl_FragColor = vec4(vColor, 1.0); }`;
-  function shader(type, source) {
-    const result = gl.createShader(type);
-    gl.shaderSource(result, source);
-    gl.compileShader(result);
-    if (!gl.getShaderParameter(result, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(result));
-    return result;
-  }
-  const program = gl.createProgram();
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, vertexSource));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragmentSource));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  const attr = ['Position', 'Normal', 'Color'].map(name => gl.getAttribLocation(program, `a${name}`));
-  const uniforms = ['Projection', 'View', 'Model', 'Unlit'].map(name => gl.getUniformLocation(program, `u${name}`));
-
-  function buffer(data, target) {
-    const result = gl.createBuffer();
-    gl.bindBuffer(target, result);
-    gl.bufferData(target, data, gl.STATIC_DRAW);
-    return result;
-  }
-  function mesh(geometry, lines = false) {
-    return {
-      buffers: [
-        buffer(new Float32Array(geometry.positions), gl.ARRAY_BUFFER),
-        buffer(new Float32Array(geometry.normals || Array(geometry.positions.length).fill(0)), gl.ARRAY_BUFFER),
-        buffer(new Float32Array(geometry.colors), gl.ARRAY_BUFFER),
-      ],
-      indices: buffer(new Uint16Array(geometry.indices), gl.ELEMENT_ARRAY_BUFFER),
-      count: geometry.indices.length,
-      mode: lines ? gl.LINES : gl.TRIANGLES,
-    };
-  }
+  const studio = RMWebGL.createStudioProgram(gl);
+  const mesh = (geometry, lines = false) => RMWebGL.createMesh(gl, geometry, lines);
   function lineSegments(segments) {
     const positions = [], colors = [], indices = [];
     for (const [a, b, color] of segments) {
@@ -86,12 +41,6 @@
     }
     return lineSegments(segments);
   }
-  function recolor(geometry, color) {
-    for (let i = 0; i < geometry.colors.length; i += 3) {
-      geometry.colors[i] = color[0]; geometry.colors[i + 1] = color[1]; geometry.colors[i + 2] = color[2];
-    }
-    return geometry;
-  }
 
   const colors = {
     positive: [0.96, 0.64, 0.3], negative: [0.41, 0.79, 0.82], axis: [0.53, 0.87, 0.69],
@@ -99,19 +48,15 @@
     parallel: [0.71, 0.55, 0.88], perpendicular: [0.94, 0.81, 0.32], rotatedPerpendicular: [0.41, 0.84, 0.82],
     bodyY: [0.45, 0.84, 0.58], bodyZ: [0.46, 0.65, 0.93],
   };
-  function aircraftGeometry(color) {
-    const geometry = recolor(buildAirplane(0.82, false), color);
-    // 原网格机头沿 +Z；转换为航空常用机体系：+X 向前、+Y 沿机翼、+Z 向上。
-    for (const values of [geometry.positions, geometry.normals]) {
-      for (let i = 0; i < values.length; i += 3) {
-        const [x, y, z] = values.slice(i, i + 3);
-        values[i] = z; values[i + 1] = x; values[i + 2] = y;
-      }
-    }
-    return geometry;
+  let positivePlane = null;
+  function rebuildModels() {
+    RMWebGL.disposeMesh(gl, positivePlane);
+    positivePlane = mesh(RMModels.buildGeometry({ scale: 0.85, colorful: true, xForward: true }));
   }
-  const positivePlane = mesh(aircraftGeometry(colors.positive));
-  const grid = mesh(buildGrid(1.75, 8, [0.23, 0.3, 0.29]), true);
+  rebuildModels();
+  RMModels.onChange(rebuildModels);
+
+  const grid = mesh(RMWebGL.buildStudioGrid(1.75, 8), true);
   const riemannSphere = wireSphere(1.35, [0.29, 0.42, 0.4]);
   const worldAxes = lineSegments([
     [[0, 0, 0], [1.35, 0, 0], [0.86, 0.4, 0.36]],
@@ -159,7 +104,19 @@
   const playButton = document.getElementById('play');
   let axis = normalize([1, 0.7, -0.8]);
   let progress = 1, playing = false, lastFrame = 0;
-  let yaw = 0.4, pitch = 0.35, distance = 11.4;
+  let yaw = 0.4, targetYaw = 0.4;
+  let pitch = 0.35, targetPitch = 0.35;
+  let distance = 8.6, targetDistance = 8.6;
+  if (window.RMViewport) {
+    RMViewport.registerCamera({
+      setPreset(name) {
+        if (name === 'top') { targetYaw = 0; targetPitch = 1.28; targetDistance = 8.9; }
+        else if (name === 'front') { targetYaw = Math.PI / 2; targetPitch = 0.08; targetDistance = 8.4; }
+        else { targetYaw = 0.4; targetPitch = 0.35; targetDistance = 8.6; }
+      },
+      reset() { targetYaw = 0.4; targetPitch = 0.35; targetDistance = 8.6; },
+    });
+  }
 
   function readAxis() {
     const raw = axisFields.map(field => Number(field.value));
@@ -202,27 +159,19 @@
   });
   canvas.addEventListener('pointermove', event => {
     if (!dragging) return;
-    yaw += (event.clientX - pointerX) * 0.006;
-    pitch = Math.max(-1.3, Math.min(1.3, pitch + (event.clientY - pointerY) * 0.006));
+    targetYaw += (event.clientX - pointerX) * 0.006;
+    targetPitch = Math.max(-1.3, Math.min(1.3, targetPitch + (event.clientY - pointerY) * 0.006));
     pointerX = event.clientX; pointerY = event.clientY;
   });
   canvas.addEventListener('pointerup', () => { dragging = false; });
   canvas.addEventListener('pointercancel', () => { dragging = false; });
   canvas.addEventListener('wheel', event => {
-    event.preventDefault(); distance = Math.max(8.5, Math.min(20, distance * Math.exp(event.deltaY * 0.001)));
+    event.preventDefault(); targetDistance = Math.max(5.5, Math.min(18, targetDistance * Math.exp(event.deltaY * 0.001)));
   }, { passive: false });
 
   function translation(x, y, z) { return mat4.translate(mat4.create(), x, y, z); }
   function draw(object, model, unlit = false) {
-    for (let i = 0; i < 3; i++) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, object.buffers[i]);
-      gl.enableVertexAttribArray(attr[i]);
-      gl.vertexAttribPointer(attr[i], 3, gl.FLOAT, false, 0, 0);
-    }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, object.indices);
-    gl.uniformMatrix4fv(uniforms[2], false, model);
-    gl.uniform1f(uniforms[3], unlit ? 1 : 0);
-    gl.drawElements(object.mode, object.count, gl.UNSIGNED_SHORT, 0);
+    RMWebGL.drawMesh(gl, studio, object, model, unlit);
   }
   function basisZ(direction) {
     const z = normalize(direction);
@@ -348,7 +297,7 @@
     if (w <= 0) return;
     element.style.left = `${Math.max(38, Math.min(canvas.clientWidth - 38,
       (1 + projection[0] * vx / w) * canvas.clientWidth / 2 + offsetX))}px`;
-    element.style.top = `${Math.max(72, Math.min(canvas.clientHeight - 35,
+    element.style.top = `${Math.max(100, Math.min(canvas.clientHeight - 40,
       (1 - projection[5] * vy / w) * canvas.clientHeight / 2 + offsetY))}px`;
   }
 
@@ -358,25 +307,27 @@
       if (progress >= 1) { playing = false; playButton.textContent = '重新播放'; }
       lastFrame = now;
     }
+    yaw += (targetYaw - yaw) * 0.18;
+    pitch += (targetPitch - pitch) * 0.18;
+    distance += (targetDistance - distance) * 0.18;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     gl.viewport(0, 0, width, height);
-    gl.clearColor(0.09, 0.115, 0.116, 1);
+    gl.clearColor(...RMWebGL.STUDIO_BG);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     const aspect = width / Math.max(1, height);
-    const cameraDistance = Math.max(distance, 10.1 / aspect);
+    const cameraDistance = Math.max(distance, 7.6 / aspect);
     const eye = [Math.sin(yaw) * Math.cos(pitch) * cameraDistance,
       -Math.cos(yaw) * Math.cos(pitch) * cameraDistance, Math.sin(pitch) * cameraDistance];
     const projection = mat4.perspective(mat4.create(), Math.PI / 4, aspect, 0.1, 100);
     const view = mat4.lookAt(mat4.create(), eye, [0, 0, 0], [0, 0, 1]);
-    gl.uniformMatrix4fv(uniforms[0], false, projection);
-    gl.uniformMatrix4fv(uniforms[1], false, view);
+    RMWebGL.setCamera(gl, studio, projection, view, eye);
 
-    const left = translation(-2.3, 0, 0), right = translation(2.3, 0, 0);
+    const left = translation(-2.05, 0, 0), right = translation(2.05, 0, 0);
     const groundTurn = mat4.rotateX(mat4.create(), Math.PI / 2);
-    draw(grid, mat4.multiply(mat4.create(), translation(-2.3, 0, -1.2), groundTurn), true);
+    draw(grid, mat4.multiply(mat4.create(), translation(-2.05, 0, -1.2), groundTurn), true);
     draw(worldAxes, left, true);
 
     const theta = Number(angleInput.value) * Math.PI / 180 * progress;
@@ -403,18 +354,18 @@
     drawArrow(componentOrigin, perpendicular, Math.hypot(...perpendicular), 'perpendicular');
     drawArrow(componentOrigin, rotatedPerpendicular, Math.hypot(...rotatedPerpendicular), 'rotatedPerpendicular');
     projectTag(document.getElementById('q-tag'), [
-      -2.3 + axis[0] * 1.9, axis[1] * 1.9, axis[2] * 1.9], projection, view,
+      -2.05 + axis[0] * 1.9, axis[1] * 1.9, axis[2] * 1.9], projection, view,
       canvas.clientWidth < 600 ? 8 : 42, canvas.clientWidth < 600 ? -42 : 22);
-    projectTag(document.getElementById('axis-x-tag'), [-0.78, 0, 0], projection, view, 30, -24);
-    projectTag(document.getElementById('axis-y-tag'), [-2.3, 1.52, 0], projection, view, 28, -12);
-    projectTag(document.getElementById('axis-z-tag'), [-2.3, 0, 1.52], projection, view, -4, -18);
-    projectTag(document.getElementById('input-vector-tag'), [-1.13, -0.32, -0.18], projection, view, -12, -34);
+    projectTag(document.getElementById('axis-x-tag'), [-0.53, 0, 0], projection, view, 30, -24);
+    projectTag(document.getElementById('axis-y-tag'), [-2.05, 1.52, 0], projection, view, 28, -12);
+    projectTag(document.getElementById('axis-z-tag'), [-2.05, 0, 1.52], projection, view, -4, -18);
+    projectTag(document.getElementById('input-vector-tag'), [-0.88, -0.32, -0.18], projection, view, -12, -34);
     projectTag(document.getElementById('output-vector-tag'), [
-      -2.3 + rotated[0] * 1.48, rotated[1] * 1.48, rotated[2] * 1.48], projection, view,
+      -2.05 + rotated[0] * 1.48, rotated[1] * 1.48, rotated[2] * 1.48], projection, view,
       -16, canvas.clientWidth < 600 ? -48 : 30);
     const midpoint = (start, direction, fraction) =>
       start.map((value, index) => value + direction[index] * fraction);
-    const leftOrigin = [-2.3, 0, 0];
+    const leftOrigin = [-2.05, 0, 0];
     const componentStart = midpoint(leftOrigin, parallel, 1);
     projectTag(document.getElementById('parallel-tag'),
       midpoint(leftOrigin, parallel, 0.48), projection, view, -28, -16);
@@ -422,13 +373,13 @@
       midpoint(componentStart, perpendicular, 0.52), projection, view, 18, 10);
     projectTag(document.getElementById('rotated-perpendicular-tag'),
       midpoint(componentStart, rotatedPerpendicular, 0.52), projection, view, -8, 24);
-    const sphereEndpoint = vector => [2.3 + vector[0] * 1.55, vector[1] * 1.55, vector[2] * 1.55];
-    document.getElementById('sphere-x-tag').textContent = `机头 ζ = ${riemannCoordinate(rotated)}`;
+    const sphereEndpoint = vector => [2.05 + vector[0] * 1.55, vector[1] * 1.55, vector[2] * 1.55];
+    document.getElementById('sphere-x-tag').textContent = `前向 ζ = ${riemannCoordinate(rotated)}`;
     document.getElementById('sphere-w-tag').textContent = `w = ${fmt(q[0])} · 控制球面转角`;
     projectTag(document.getElementById('sphere-x-tag'), sphereEndpoint(rotated), projection, view);
     projectTag(document.getElementById('sphere-y-tag'), sphereEndpoint(rotatedWing), projection, view);
     projectTag(document.getElementById('sphere-z-tag'), sphereEndpoint(rotatedUp), projection, view);
-    projectTag(document.getElementById('sphere-w-tag'), [2.3, 0, -1.7], projection, view);
+    projectTag(document.getElementById('sphere-w-tag'), [2.05, 0, -1.7], projection, view);
     updateReadouts(q, rotated, theta, physicalVector);
     requestAnimationFrame(render);
   }

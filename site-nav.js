@@ -1,4 +1,5 @@
 (() => {
+  if (window.RMHudShellLoaded) return;
   const script = document.currentScript;
   const siteRoot = new URL('./', script.src);
   const pages = [
@@ -16,19 +17,19 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    .course-nav-button { position: fixed; z-index: 10020; top: 13px; left: 13px; display: flex;
-      align-items: center; gap: 7px; border: 1px solid #526762; border-radius: 6px; padding: 7px 10px;
-      background: #202a28e8; color: #dbe8e2; box-shadow: 0 5px 18px #08100e55;
+    .course-nav-button { position: fixed; z-index: 10020; top: 12px; left: 13px; display: flex;
+      align-items: center; gap: 7px; border: 1px solid rgba(95, 148, 148, 0.34); border-radius: 7px; padding: 7px 11px;
+      background: rgba(15, 23, 27, 0.86); color: #dbe8e2; box-shadow: 0 5px 18px rgba(0, 0, 0, 0.42);
       font: 600 12px/1 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; cursor: pointer;
-      backdrop-filter: blur(8px); }
-    .course-nav-button:hover { background: #2d3b37; border-color: #78b9ae; }
-    .course-nav-button .bars { color: #7ed8ce; font-size: 15px; }
+      backdrop-filter: blur(10px); }
+    .course-nav-button:hover { background: rgba(24, 38, 43, 0.94); border-color: #6fe0d3; }
+    .course-nav-button .bars { color: #6fe0d3; font-size: 15px; }
     .course-nav-overlay { position: fixed; z-index: 10030; inset: 0; visibility: hidden;
-      background: #07100db3; opacity: 0; transition: opacity .2s, visibility .2s; }
+      background: rgba(6, 12, 14, 0.72); opacity: 0; transition: opacity .2s, visibility .2s; }
     .course-nav-overlay.open { visibility: visible; opacity: 1; }
     .course-nav-drawer { position: absolute; top: 0; bottom: 0; left: 0; display: flex;
       flex-direction: column; width: min(390px, 90vw); padding: 23px 18px 18px;
-      background: #1e2725; border-right: 1px solid #4a5b56; box-shadow: 18px 0 45px #0008;
+      background: #141c20; border-right: 1px solid #2b3c43; box-shadow: 18px 0 45px #0008;
       transform: translateX(-102%); transition: transform .24s ease; color: #e8f0ec;
       font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
     .course-nav-overlay.open .course-nav-drawer { transform: translateX(0); }

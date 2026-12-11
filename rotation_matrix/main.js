@@ -8,53 +8,8 @@
     return;
   }
 
-  const vertexSource = `
-    attribute vec3 aPosition, aNormal, aColor;
-    uniform mat4 uProjection, uView, uModel;
-    uniform float uUnlit;
-    varying vec3 vColor;
-    void main() {
-      vec3 n = normalize(mat3(uModel) * aNormal);
-      float diffuse = 0.56 + 0.44 * max(dot(n, normalize(vec3(0.35, 0.8, 0.6))), 0.0);
-      vColor = aColor * mix(diffuse, 1.0, uUnlit);
-      gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
-    }`;
-  const fragmentSource = `precision mediump float; varying vec3 vColor;
-    void main() { gl_FragColor = vec4(vColor, 1.0); }`;
-  function shader(type, source) {
-    const result = gl.createShader(type);
-    gl.shaderSource(result, source);
-    gl.compileShader(result);
-    if (!gl.getShaderParameter(result, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(result));
-    return result;
-  }
-  const program = gl.createProgram();
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, vertexSource));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragmentSource));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  const attr = ['Position', 'Normal', 'Color'].map(name => gl.getAttribLocation(program, `a${name}`));
-  const uniforms = ['Projection', 'View', 'Model', 'Unlit'].map(name => gl.getUniformLocation(program, `u${name}`));
-
-  function buffer(data, target) {
-    const result = gl.createBuffer();
-    gl.bindBuffer(target, result);
-    gl.bufferData(target, data, gl.STATIC_DRAW);
-    return result;
-  }
-  function mesh(geometry, lines = false) {
-    return {
-      buffers: [
-        buffer(new Float32Array(geometry.positions), gl.ARRAY_BUFFER),
-        buffer(new Float32Array(geometry.normals || Array(geometry.positions.length).fill(0)), gl.ARRAY_BUFFER),
-        buffer(new Float32Array(geometry.colors), gl.ARRAY_BUFFER),
-      ],
-      indices: buffer(new Uint16Array(geometry.indices), gl.ELEMENT_ARRAY_BUFFER),
-      count: geometry.indices.length,
-      mode: lines ? gl.LINES : gl.TRIANGLES,
-    };
-  }
+  const studio = RMWebGL.createStudioProgram(gl);
+  const mesh = (geometry, lines = false) => RMWebGL.createMesh(gl, geometry, lines);
   function lineSegments(segments) {
     const positions = [], colors = [], indices = [];
     for (const [a, b, color] of segments) {
@@ -69,14 +24,19 @@
     axis: [0.57, 0.88, 0.76], vector: [0.96, 0.67, 0.35], ghost: [0.38, 0.45, 0.43],
     orderA: [0.96, 0.63, 0.28], orderB: [0.42, 0.79, 0.82],
   };
-  const airplane = mesh(buildAirplane(0.76, true));
-  const orangePlane = mesh(buildAirplane(0.72, false));
-  const cyanPlane = (() => {
-    const g = buildAirplane(0.72, false);
-    for (let i = 0; i < g.colors.length; i += 3) g.colors.splice(i, 3, ...colors.orderB);
-    return mesh(g);
-  })();
-  const grid = mesh(buildGrid(1.75, 8, [0.23, 0.3, 0.29]), true);
+  let airplane = null, orangePlane = null, cyanPlane = null;
+  function rebuildModels() {
+    RMWebGL.disposeMesh(gl, airplane);
+    RMWebGL.disposeMesh(gl, orangePlane);
+    RMWebGL.disposeMesh(gl, cyanPlane);
+    airplane = mesh(RMModels.buildGeometry({ scale: 0.78, colorful: true, xForward: true }));
+    orangePlane = mesh(RMModels.buildGeometry({ scale: 0.74, colorful: false, tintColor: colors.orderA, xForward: true }));
+    cyanPlane = mesh(RMModels.buildGeometry({ scale: 0.74, colorful: false, tintColor: colors.orderB, xForward: true }));
+  }
+  rebuildModels();
+  RMModels.onChange(rebuildModels);
+
+  const grid = mesh(RMWebGL.buildStudioGrid(1.75, 8), true);
   const ghostAxes = lineSegments([
     [[0, 0, 0], [1.45, 0, 0], colors.ghost], [[0, 0, 0], [0, 1.45, 0], colors.ghost],
     [[0, 0, 0], [0, 0, 1.45], colors.ghost],
@@ -98,7 +58,19 @@
   const playButton = document.getElementById('play');
   let axis = normalize([1, 0.7, -0.8]);
   let progress = 1, playing = false, lastFrame = 0;
-  let yaw = 0.43, pitch = 0.35, distance = 11.5;
+  let yaw = 0.43, targetYaw = 0.43;
+  let pitch = 0.35, targetPitch = 0.35;
+  let distance = 8.8, targetDistance = 8.8;
+  if (window.RMViewport) {
+    RMViewport.registerCamera({
+      setPreset(name) {
+        if (name === 'top') { targetYaw = 0; targetPitch = 1.28; targetDistance = 9.0; }
+        else if (name === 'front') { targetYaw = Math.PI / 2; targetPitch = 0.08; targetDistance = 8.6; }
+        else { targetYaw = 0.43; targetPitch = 0.35; targetDistance = 8.8; }
+      },
+      reset() { targetYaw = 0.43; targetPitch = 0.35; targetDistance = 8.8; },
+    });
+  }
 
   function readAxis() {
     const raw = axisFields.map(field => Number(field.value));
@@ -143,27 +115,19 @@
   });
   canvas.addEventListener('pointermove', event => {
     if (!dragging) return;
-    yaw += (event.clientX - pointerX) * 0.006;
-    pitch = Math.max(-1.3, Math.min(1.3, pitch + (event.clientY - pointerY) * 0.006));
+    targetYaw += (event.clientX - pointerX) * 0.006;
+    targetPitch = Math.max(-1.3, Math.min(1.3, targetPitch + (event.clientY - pointerY) * 0.006));
     pointerX = event.clientX; pointerY = event.clientY;
   });
   canvas.addEventListener('pointerup', () => { dragging = false; });
   canvas.addEventListener('pointercancel', () => { dragging = false; });
   canvas.addEventListener('wheel', event => {
-    event.preventDefault(); distance = Math.max(8.5, Math.min(20, distance * Math.exp(event.deltaY * 0.001)));
+    event.preventDefault(); targetDistance = Math.max(5.5, Math.min(18, targetDistance * Math.exp(event.deltaY * 0.001)));
   }, { passive: false });
 
   function translation(x, y, z) { return mat4.translate(mat4.create(), x, y, z); }
   function draw(object, model, unlit = false) {
-    for (let i = 0; i < 3; i++) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, object.buffers[i]);
-      gl.enableVertexAttribArray(attr[i]);
-      gl.vertexAttribPointer(attr[i], 3, gl.FLOAT, false, 0, 0);
-    }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, object.indices);
-    gl.uniformMatrix4fv(uniforms[2], false, model);
-    gl.uniform1f(uniforms[3], unlit ? 1 : 0);
-    gl.drawElements(object.mode, object.count, gl.UNSIGNED_SHORT, 0);
+    RMWebGL.drawMesh(gl, studio, object, model, unlit);
   }
   function basisZ(direction) {
     const z = normalize(direction);
@@ -237,7 +201,7 @@
     const { yx, xy } = orderMatrices();
     document.getElementById('alpha-value').textContent = `${Number(alphaInput.value) > 0 ? '+' : ''}${alphaInput.value}°`;
     document.getElementById('beta-value').textContent = `${Number(betaInput.value) > 0 ? '+' : ''}${betaInput.value}°`;
-    const nose = [0, 0, 1];
+    const nose = [1, 0, 0];
     document.getElementById('order-box').innerHTML =
       `<b>先 X 后 Y：RyRx v = ${vecText(transformDirection(yx, nose))}</b><br>` +
       `<b class="cyan">先 Y 后 X：RxRy v = ${vecText(transformDirection(xy, nose))}</b>` +
@@ -254,7 +218,7 @@
     if (w <= 0) return;
     element.style.left = `${Math.max(45, Math.min(canvas.clientWidth - 45,
       (1 + x / w) * canvas.clientWidth / 2 + offsetX))}px`;
-    element.style.top = `${Math.max(72, Math.min(canvas.clientHeight - 35,
+    element.style.top = `${Math.max(100, Math.min(canvas.clientHeight - 40,
       (1 - y / w) * canvas.clientHeight / 2 + offsetY))}px`;
   }
 
@@ -264,25 +228,27 @@
       if (progress >= 1) { playing = false; playButton.textContent = '重新播放'; }
       lastFrame = now;
     }
+    yaw += (targetYaw - yaw) * 0.18;
+    pitch += (targetPitch - pitch) * 0.18;
+    distance += (targetDistance - distance) * 0.18;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     gl.viewport(0, 0, width, height);
-    gl.clearColor(0.09, 0.115, 0.116, 1);
+    gl.clearColor(...RMWebGL.STUDIO_BG);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     const aspect = width / Math.max(1, height);
-    const cameraDistance = Math.max(distance, 10.1 / aspect);
+    const cameraDistance = Math.max(distance, 7.6 / aspect);
     const eye = [Math.sin(yaw) * Math.cos(pitch) * cameraDistance,
       -Math.cos(yaw) * Math.cos(pitch) * cameraDistance, Math.sin(pitch) * cameraDistance];
     const projection = mat4.perspective(mat4.create(), Math.PI / 4, aspect, 0.1, 100);
     const view = mat4.lookAt(mat4.create(), eye, [0, 0, 0], [0, 0, 1]);
-    gl.uniformMatrix4fv(uniforms[0], false, projection);
-    gl.uniformMatrix4fv(uniforms[1], false, view);
+    RMWebGL.setCamera(gl, studio, projection, view, eye);
 
-    const left = translation(-2.35, 0, 0), right = translation(2.35, 0, 0);
-    draw(grid, mat4.multiply(mat4.create(), translation(-2.35, 0, -1.2), mat4.rotateX(mat4.create(), Math.PI / 2)), true);
-    draw(grid, mat4.multiply(mat4.create(), translation(2.35, 0, -1.2), mat4.rotateX(mat4.create(), Math.PI / 2)), true);
+    const left = translation(-2.1, 0, 0), right = translation(2.1, 0, 0);
+    draw(grid, mat4.multiply(mat4.create(), translation(-2.1, 0, -1.2), mat4.rotateX(mat4.create(), Math.PI / 2)), true);
+    draw(grid, mat4.multiply(mat4.create(), translation(2.1, 0, -1.2), mat4.rotateX(mat4.create(), Math.PI / 2)), true);
     draw(ghostAxes, left, true); draw(ghostAxes, right, true);
 
     const matrix = currentMatrix();
@@ -298,14 +264,14 @@
     const { yx, xy } = orderMatrices();
     draw(orangePlane, mat4.multiply(mat4.create(), right, yx));
     draw(cyanPlane, mat4.multiply(mat4.create(), right, xy));
-    const noseA = transformDirection(yx, [0, 0, 1]);
-    const noseB = transformDirection(xy, [0, 0, 1]);
+    const noseA = transformDirection(yx, [1, 0, 0]);
+    const noseB = transformDirection(xy, [1, 0, 0]);
     drawArrow(right, noseA, 1.55, 'orderA');
     drawArrow(right, noseB, 1.55, 'orderB');
 
     const add = (a, b) => a.map((value, i) => value + b[i]);
     const scaled = (vector, length) => vector.map(value => value * length);
-    const leftOrigin = [-2.35, 0, 0];
+    const leftOrigin = [-2.1, 0, 0];
     projectTag(document.getElementById('world-x-tag'), add(leftOrigin, [1.6, 0, 0]), projection, view, 8, -8);
     projectTag(document.getElementById('world-y-tag'), add(leftOrigin, [0, 1.6, 0]), projection, view, 10, -22);
     projectTag(document.getElementById('world-z-tag'), add(leftOrigin, [0, 0, 1.6]), projection, view, -4, -18);
@@ -315,8 +281,8 @@
     projectTag(document.getElementById('rotation-axis-tag'), add(leftOrigin, scaled(axis, 1.95)), projection, view, 58, 26);
     projectTag(document.getElementById('input-vector-tag'), add(leftOrigin, scaled(vector, 1.42)), projection, view, -45, 22);
     projectTag(document.getElementById('vector-tag'), add(leftOrigin, scaled(rotated, 1.55)), projection, view, -24, 30);
-    projectTag(document.getElementById('order-a-tag'), add([2.35, 0, 0], noseA.map(v => v * 1.83)), projection, view);
-    projectTag(document.getElementById('order-b-tag'), add([2.35, 0, 0], noseB.map(v => v * 1.83)), projection, view);
+    projectTag(document.getElementById('order-a-tag'), add([2.1, 0, 0], noseA.map(v => v * 1.83)), projection, view);
+    projectTag(document.getElementById('order-b-tag'), add([2.1, 0, 0], noseB.map(v => v * 1.83)), projection, view);
     updateReadouts(matrix);
     requestAnimationFrame(render);
   }

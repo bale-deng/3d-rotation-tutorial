@@ -61,16 +61,16 @@
   button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #a8eeea; outline-offset: 2px; }
   .matrix-wrap { display: flex; align-items: center; gap: 7px; }
   .matrix-name { color: #dfe9e4; font: 600 15px Georgia, serif; white-space: nowrap; }
-  .matrix { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 9px;
+  .matrix-wrap .matrix { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 9px;
     width: 100%; padding: 7px 11px; font: 12px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
     font-variant-numeric: tabular-nums; text-align: right; }
-  .matrix::before, .matrix::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px;
+  .matrix-wrap .matrix::before, .matrix-wrap .matrix::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px;
     border-top: 1px solid #91aaa1; border-bottom: 1px solid #91aaa1; }
-  .matrix::before { left: 0; border-left: 1px solid #91aaa1; }
-  .matrix::after { right: 0; border-right: 1px solid #91aaa1; }
-  .matrix span:nth-child(3n+1) { color: #ef8580; }
-  .matrix span:nth-child(3n+2) { color: #83db9e; }
-  .matrix span:nth-child(3n) { color: #86aef0; }
+  .matrix-wrap .matrix::before { left: 0; border-left: 1px solid #91aaa1; }
+  .matrix-wrap .matrix::after { right: 0; border-right: 1px solid #91aaa1; }
+  .matrix-wrap .matrix span:nth-child(3n+1) { color: #ef8580; }
+  .matrix-wrap .matrix span:nth-child(3n+2) { color: #83db9e; }
+  .matrix-wrap .matrix span:nth-child(3n) { color: #86aef0; }
   .column-meanings { margin-top: 10px; font-size: 12px; line-height: 1.55; }
   .column-meaning { display: grid; grid-template-columns: 16px 1fr; gap: 7px; padding: 6px 0;
     border-bottom: 1px solid #37433f; }
@@ -107,6 +107,7 @@
     #scene-hint { left: 12px; bottom: 10px; font-size: 11px; }
   }
 </style>
+<link rel="stylesheet" href="../shared/hud-shell.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -130,8 +131,7 @@
   <aside id="panel">
     <h1>三维旋转矩阵</h1>
     <p class="subtitle">Rotation matrix · SO(3)</p>
-    <p class="definition"><strong>v′ = Rv</strong>。R 的三列就是原始单位基向量 e₁、e₂、e₃ 旋转后的坐标。它们长度为 1、两两垂直，且 det(R) = 1，因此 R ∈ SO(3)。</p>
-
+    <div class="hud-tab-pane" data-tab="control">
     <div class="section">由旋转矢量构造 R</div>
     <select id="axis-preset" aria-label="旋转轴预设">
       <option value="oblique">斜轴 (1, 0.7, −0.8)</option>
@@ -158,22 +158,32 @@
 
     <div class="section">当前旋转矩阵</div>
     <div class="matrix-wrap"><span class="matrix-name">R =</span><div class="matrix" id="matrix" aria-live="polite"></div></div>
+    <div class="checks" id="checks"></div>
+
+    <div class="section">为什么顺序不能交换？</div>
+    <div class="slider-head"><span>X 轴旋转 α</span><output id="alpha-value">55°</output></div>
+    <input id="alpha" type="range" min="-180" max="180" value="55" step="1" aria-label="X 轴旋转角">
+    <div class="slider-head"><span>Y 轴旋转 β</span><output id="beta-value">40°</output></div>
+    <input id="beta" type="range" min="-180" max="180" value="40" step="1" aria-label="Y 轴旋转角">
+    <div class="order-box" id="order-box"></div>
+    </div>
+    <div class="hud-tab-pane" data-tab="theory">
+    <p class="definition"><strong>v′ = Rv</strong>。R 的三列其实就是车体前、左、上三根单位轴转完之后在地面世界系里的指向。三列长度全是 1、两两垂直，且 det(R) = 1，满足这三条才算正经的旋转矩阵（R ∈ SO(3)）。</p>
     <div class="column-meanings" aria-label="旋转矩阵三个列向量的物理意义">
       <div class="column-meaning">
         <span class="column-mark" style="background:#ea7770"></span>
-        <div><b style="color:#ef8580">第 1 列 r₁ = R eₓ</b>：物体自身 X 轴旋转后，在世界坐标系中指向哪里。图中对应红色箭头。<code id="column-x-value"></code></div>
+        <div><b style="color:#ef8580">第 1 列 r₁ = R eₓ</b>：车体正前方（炮管方向）转完之后指往哪里，对应图里的红色箭头。<code id="column-x-value"></code></div>
       </div>
       <div class="column-meaning">
         <span class="column-mark" style="background:#72d394"></span>
-        <div><b style="color:#83db9e">第 2 列 r₂ = R eᵧ</b>：物体自身 Y 轴旋转后，在世界坐标系中指向哪里。图中对应绿色箭头。<code id="column-y-value"></code></div>
+        <div><b style="color:#83db9e">第 2 列 r₂ = R eᵧ</b>：车体左侧轮轴方向转完之后指往哪里，对应绿色箭头。<code id="column-y-value"></code></div>
       </div>
       <div class="column-meaning">
         <span class="column-mark" style="background:#78a4ed"></span>
-        <div><b style="color:#86aef0">第 3 列 r₃ = R e_z</b>：物体自身 Z 轴旋转后，在世界坐标系中指向哪里。图中对应蓝色箭头。<code id="column-z-value"></code></div>
+        <div><b style="color:#86aef0">第 3 列 r₃ = R e_z</b>：车顶指天轴转完之后指往哪里，对应蓝色箭头。<code id="column-z-value"></code></div>
       </div>
     </div>
-    <p class="column-combination"><strong>合起来看：</strong>若 v = (vₓ, vᵧ, v_z)，那么 Rv = vₓr₁ + vᵧr₂ + v_zr₃。也就是按 v 的三个分量，把旋转后的三根基轴做线性组合。</p>
-    <div class="checks" id="checks"></div>
+    <p class="column-combination">拆开来看，拿 R 去乘车体系向量 v = (vₓ, vᵧ, v_z)，算出来的 Rv = vₓr₁ + vᵧr₂ + v_zr₃，其实就是把转好的三根新基轴按分量拼回去。</p>
 
     <div class="formula">
       <b>Rodrigues 矩阵公式</b><br>
@@ -187,28 +197,24 @@
       exp(A) = I + A + A²/2! + A³/3! + ···
     </div>
 
-    <div class="section">为什么顺序不能交换？</div>
-    <div class="slider-head"><span>X 轴旋转 α</span><output id="alpha-value">55°</output></div>
-    <input id="alpha" type="range" min="-180" max="180" value="55" step="1" aria-label="X 轴旋转角">
-    <div class="slider-head"><span>Y 轴旋转 β</span><output id="beta-value">40°</output></div>
-    <input id="beta" type="range" min="-180" max="180" value="40" step="1" aria-label="Y 轴旋转角">
-    <div class="order-box" id="order-box"></div>
-
     <div class="section">图例</div>
     <div class="legend">
-      <div><span class="dot" style="background:#ea7770"></span>红色：R 的第 1 列，旋转后的 X 基轴</div>
-      <div><span class="dot" style="background:#72d394"></span>绿色：R 的第 2 列，旋转后的 Y 基轴</div>
-      <div><span class="dot" style="background:#78a4ed"></span>蓝色：R 的第 3 列，旋转后的 Z 基轴</div>
-      <div><span class="dot" style="background:#f2aa59"></span>橙色 / 青色：两种旋转顺序作用于机头后的结果</div>
-      <div><span class="dot" style="background:#91e2c4"></span>浅绿色 u：构造 R 所用的单位旋转轴</div>
-      <div>灰色 X_w/Y_w/Z_w 是固定世界坐标轴；r₁/r₂/r₃ 是随 R 转动的机体基轴。</div>
-      <div>灰色 v 是输入向量，黄色 v′ = Rv 是矩阵作用后的输出向量。</div>
+      <div><span class="dot" style="background:#ea7770"></span>红色：R 的第 1 列，转完后的车体前向轴 X</div>
+      <div><span class="dot" style="background:#72d394"></span>绿色：R 的第 2 列，转完后的车体左向轴 Y</div>
+      <div><span class="dot" style="background:#78a4ed"></span>蓝色：R 的第 3 列，转完后的车体天向轴 Z</div>
+      <div><span class="dot" style="background:#f2aa59"></span>橙色 / 青色：调换乘法顺序后，两台车最终停下的朝向</div>
+      <div><span class="dot" style="background:#91e2c4"></span>浅绿色 u：用来生成 R 的单位旋转轴</div>
+      <div>灰色 X_w/Y_w/Z_w 是地面固定世界轴；r₁/r₂/r₃ 是跟着车身转动的基轴。</div>
+      <div>灰色 v 是输入测试向量，黄色 v′ = Rv 是旋转后的向量。</div>
+    </div>
     </div>
   </aside>
 </div>
 <script src="../rotation_vector/mat4.js"></script>
 <script src="../rotation_vector/geometry.js"></script>
-<script src="main.js"></script>
-<script src="../site-nav.js"></script>
+<script src="../shared/webgl-kit.js?v=5"></script>
+<script src="../shared/models.js?v=5"></script>
+<script src="../shared/hud-shell.js?v=5"></script>
+<script src="main.js?v=5"></script>
 </body>
 </html>

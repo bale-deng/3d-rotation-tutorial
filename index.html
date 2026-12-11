@@ -3,193 +3,675 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>三维旋转交互教程</title>
+<title>ROBOMASTER · 三维旋转与 IMU 姿态解算交互教程</title>
 <style>
   * { box-sizing: border-box; }
-  :root { color-scheme: dark; --bg: #151b1a; --panel: #202927; --line: #394945;
-    --text: #e9f1ed; --muted: #9fb2aa; --teal: #78d7cc; --orange: #efad61; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
-    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
-  body::before { content: ""; position: fixed; inset: 0; pointer-events: none;
-    background: radial-gradient(circle at 18% 5%, #2d58502e, transparent 32%),
-      radial-gradient(circle at 83% 20%, #79542b20, transparent 28%); }
-  .shell { position: relative; width: min(1160px, calc(100% - 38px)); margin: 0 auto; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 20px;
-    height: 68px; border-bottom: 1px solid var(--line); }
-  .brand { color: #eef6f2; font-size: 14px; font-weight: 700; letter-spacing: .04em; }
-  .brand span { margin-right: 8px; color: var(--teal); font: 700 12px ui-monospace, monospace; }
-  header nav { display: flex; align-items: center; gap: 18px; }
-  header a { color: #afc1b9; text-decoration: none; font-size: 12px; }
-  header a:hover { color: #e8f3ee; }
-  .nav-action { padding: 8px 12px; border: 1px solid #57978c; border-radius: 5px; color: #9ce6dc; }
-  .hero { display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: 50px;
-    min-height: 520px; padding: 62px 0 54px; }
-  .eyebrow { margin: 0 0 13px; color: var(--teal); font: 650 12px ui-monospace, monospace;
-    letter-spacing: .13em; text-transform: uppercase; }
-  h1 { max-width: 650px; margin: 0; font-size: clamp(37px, 5vw, 64px); line-height: 1.08;
-    font-weight: 700; letter-spacing: -.045em; }
-  h1 em { color: var(--teal); font-style: normal; }
-  .lead { max-width: 620px; margin: 22px 0 0; color: #b6c7bf; font-size: 15px; line-height: 1.85; }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
-  .button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 15px; border-radius: 6px;
-    background: #338d80; color: #fff; text-decoration: none; font-size: 13px; font-weight: 650; }
-  .button:hover { background: #48a598; }
-  .button.secondary { border: 1px solid #4a5c56; background: #27322f; color: #d6e2dc; }
-  .hero-visual { position: relative; min-height: 380px; border: 1px solid var(--line); border-radius: 13px;
-    overflow: hidden; background: linear-gradient(145deg, #202a28, #18201e); box-shadow: 0 25px 70px #050a0838; }
-  .hero-visual::after { content: "同一旋转 · 三种表示"; position: absolute; left: 18px; bottom: 15px;
-    color: #91a79e; font: 11px ui-monospace, monospace; }
-  .hero-visual svg { width: 100%; height: 100%; min-height: 380px; }
-  .visual-card { position: absolute; padding: 7px 9px; border: 1px solid #486059; border-radius: 5px;
-    background: #1d2724e8; color: #d8e6df; font: 11px/1.4 ui-monospace, monospace; }
-  .visual-card.matrix { top: 22px; right: 20px; color: #7edbe0; }
-  .visual-card.vector { top: 91px; left: 19px; color: #91e2c4; }
-  .visual-card.quaternion { right: 19px; bottom: 55px; color: #ffbd72; }
-  section { padding: 58px 0; }
-  .section-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
-  h2 { margin: 0; font-size: 25px; letter-spacing: -.02em; }
-  .section-head p { max-width: 480px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
-  .path { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
-  .card { position: relative; min-height: 198px; padding: 18px; border: 1px solid var(--line);
-    border-radius: 8px; background: #202826; color: var(--text); text-decoration: none;
-    transition: transform .18s, border-color .18s, background .18s; overflow: hidden; }
-  .card:hover { transform: translateY(-3px); border-color: #63998f; background: #24302d; }
-  .card::after { content: "→"; position: absolute; right: 17px; bottom: 15px; color: #6dbbae; font-size: 18px; }
-  .card-number { color: #71d2c5; font: 650 11px ui-monospace, monospace; }
-  .card h3 { margin: 18px 0 7px; font-size: 18px; }
-  .card p { margin: 0; color: #a9bbb3; font-size: 12px; line-height: 1.65; }
-  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 13px; padding-right: 24px; }
-  .tag { padding: 3px 6px; border-radius: 3px; background: #2e3a36; color: #9fc9bf; font-size: 9px; }
-  .card.featured { grid-column: span 2; min-height: 218px; border-color: #507a72;
-    background: linear-gradient(120deg, #253b36, #202826); }
-  .card.featured h3 { color: #9ae4da; font-size: 21px; }
-  .compare { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #1e2624; }
-  table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 12px; }
-  th, td { padding: 13px 15px; border-bottom: 1px solid #33413d; text-align: left; vertical-align: top; }
-  tr:last-child td { border-bottom: 0; }
-  th { color: #83d9ce; font-weight: 650; } td { color: #b7c7c0; line-height: 1.55; }
-  td:first-child { color: #f0c17d; font-weight: 650; white-space: nowrap; }
-  .route { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 20px;
-    border: 1px solid var(--line); border-radius: 8px; background: #1e2624; }
-  .route-step { position: relative; padding: 10px 18px; }
-  .route-step:not(:last-child)::after { content: "→"; position: absolute; right: -5px; top: 21px; color: #59736b; }
-  .route-step b { display: block; color: #dce7e2; font-size: 13px; }
-  .route-step span { display: block; margin-top: 5px; color: #91a69d; font-size: 10px; line-height: 1.5; }
-  footer { display: flex; justify-content: space-between; gap: 20px; padding: 24px 0 32px;
-    border-top: 1px solid var(--line); color: #7f968d; font-size: 10px; }
-  @media (max-width: 850px) {
-    .hero { grid-template-columns: 1fr; gap: 30px; }
-    .hero-visual { min-height: 330px; }
-    .hero-visual svg { min-height: 330px; }
-    .path { grid-template-columns: 1fr 1fr; }
-    .route { grid-template-columns: 1fr 1fr; }
-    .route-step:nth-child(2)::after { display: none; }
+  :root {
+    color-scheme: dark;
+    --rm-black: #000000;
+    --rm-bg: #08090c;
+    --rm-card: #0d0f14;
+    --rm-footer: #212121;
+    --rm-blue: #0087ee;
+    --rm-blue-hover: #2493e6;
+    --rm-white: #ffffff;
+    --rm-text: #f2f4f7;
+    --rm-muted: #8b93a1;
+    --rm-line: rgba(255, 255, 255, 0.14);
+    --rm-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --rm-sans: "PingFang SC", "Open Sans", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   }
-  @media (max-width: 560px) {
-    .shell { width: min(100% - 26px, 1160px); }
-    header nav a:not(.nav-action) { display: none; }
-    .hero { min-height: auto; padding-top: 45px; }
-    .path { grid-template-columns: 1fr; }
-    .card.featured { grid-column: auto; }
-    .section-head { align-items: start; flex-direction: column; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--rm-black);
+    color: var(--rm-text);
+    font-family: var(--rm-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--rm-black);
+    border-bottom: 1px solid var(--rm-line);
+  }
+  .topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: min(1200px, calc(100% - 40px));
+    height: 60px;
+    margin: 0 auto;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--rm-white);
+    font: 800 italic 16px/1 var(--rm-sans);
+    letter-spacing: .08em;
+    text-decoration: none;
+  }
+  .brand-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    background: var(--rm-blue);
+    color: var(--rm-white);
+    font: 800 italic 13px/1 var(--rm-sans);
+    letter-spacing: 0;
+  }
+  .brand small {
+    margin-left: 4px;
+    color: var(--rm-muted);
+    font: 500 12px/1 var(--rm-sans);
+    font-style: normal;
+    letter-spacing: 0;
+  }
+  header nav { display: flex; align-items: center; gap: 26px; }
+  header nav a {
+    color: #c8ced8;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    transition: color .15s;
+  }
+  header nav a:hover { color: var(--rm-blue-hover); }
+  .nav-cta {
+    padding: 7px 18px;
+    border-radius: 100px;
+    background: var(--rm-white);
+    color: var(--rm-black) !important;
+    font-weight: 600 !important;
+    transition: opacity .2s;
+  }
+  .nav-cta:hover { opacity: .88; }
+
+  .shell {
+    width: min(1200px, calc(100% - 40px));
+    margin: 0 auto;
+  }
+
+  /* Hero Section */
+  .hero-band {
+    background: radial-gradient(circle at 68% 45%, #121824 0%, #050608 62%, #000000 100%);
+    border-bottom: 1px solid var(--rm-line);
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+    align-items: center;
+    gap: 44px;
+    min-height: 540px;
+    padding: 54px 0;
+  }
+  .eyebrow {
+    margin: 0 0 14px;
+    color: var(--rm-blue);
+    font: 700 12px/1 var(--rm-mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 0;
+    color: var(--rm-white);
+    font-size: clamp(36px, 4.6vw, 54px);
+    line-height: 1.12;
+    font-weight: 700;
+    letter-spacing: -.025em;
+  }
+  h1 span {
+    display: inline-block;
+    padding-bottom: 8px;
+    border-bottom: 3px solid var(--rm-blue);
+  }
+  .lead {
+    max-width: 520px;
+    margin: 22px 0 0;
+    color: #b7beca;
+    font-size: 15px;
+    line-height: 1.8;
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .btn-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 174px;
+    height: 46px;
+    padding: 0 24px;
+    border-radius: 100px;
+    background: var(--rm-white);
+    color: var(--rm-black);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: opacity .2s ease;
+  }
+  .btn-pill:hover { opacity: .88; }
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 24px;
+    border: 1px solid rgba(255, 255, 255, .45);
+    border-radius: 100px;
+    background: transparent;
+    color: var(--rm-white);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    transition: border-color .2s, background .2s;
+  }
+  .btn-ghost:hover {
+    border-color: var(--rm-white);
+    background: rgba(255, 255, 255, .06);
+  }
+
+  .hero-stage {
+    position: relative;
+    height: 440px;
+    border: 1px solid var(--rm-line);
+    background: #08090c;
+    overflow: hidden;
+  }
+  .hero-stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  .hero-stage canvas:active { cursor: grabbing; }
+  .stage-bar {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .stage-tag {
+    padding: 5px 10px;
+    background: rgba(0, 0, 0, .72);
+    border: 1px solid var(--rm-line);
+    color: var(--rm-text);
+    font: 600 11px/1.2 var(--rm-mono);
+    backdrop-filter: blur(8px);
+  }
+  .stage-toggle {
+    pointer-events: auto;
+    padding: 6px 14px;
+    border: 1px solid rgba(255, 255, 255, .36);
+    border-radius: 100px;
+    background: rgba(0, 0, 0, .68);
+    color: var(--rm-white);
+    font: 500 12px/1 var(--rm-sans);
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: background .15s, border-color .15s;
+  }
+  .stage-toggle:hover {
+    background: rgba(255, 255, 255, .12);
+    border-color: var(--rm-white);
+  }
+  .stage-telemetry {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    pointer-events: none;
+  }
+  .tele-box {
+    padding: 8px 10px;
+    background: rgba(0, 0, 0, .74);
+    border: 1px solid var(--rm-line);
+    border-top: 2px solid var(--rm-blue);
+    backdrop-filter: blur(8px);
+    font: 11px/1.45 var(--rm-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .tele-box b {
+    display: block;
+    color: var(--rm-muted);
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .tele-box span { color: var(--rm-white); }
+
+  /* RoboMaster Sharp Bento Module Grid */
+  .section-band {
+    padding: 64px 0;
+    background: var(--rm-bg);
+  }
+  .section-head {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 28px;
+  }
+  .section-head h2 {
+    margin: 0;
+    color: var(--rm-white);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+  }
+  .section-head p {
+    max-width: 480px;
+    margin: 0;
+    color: var(--rm-muted);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .bento-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 2px solid #ffffff;
+    border-left: 2px solid #ffffff;
+    background: #000000;
+  }
+  .bento-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 240px;
+    padding: 26px 24px;
+    border-right: 2px solid #ffffff;
+    border-bottom: 2px solid #ffffff;
+    background: var(--rm-card);
+    color: var(--rm-white);
+    text-decoration: none;
+    transition: background .2s ease;
+  }
+  .bento-card:hover {
+    background: #141923;
+  }
+  .bento-card.wide {
+    grid-column: span 2;
+    background: linear-gradient(135deg, #0d1624 0%, #0d0f14 70%);
+  }
+  .bento-card.wide:hover {
+    background: linear-gradient(135deg, #102036 0%, #121722 70%);
+  }
+  .bento-num {
+    color: var(--rm-blue);
+    font: 700 11px/1 var(--rm-mono);
+    letter-spacing: .08em;
+  }
+  .bento-card h3 {
+    display: inline-block;
+    margin: 14px 0 10px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--rm-blue);
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .bento-card p {
+    margin: 0;
+    color: #b4bcc8;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .bento-cta {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    margin-top: 20px;
+    padding: 5px 18px;
+    border: 1px solid rgba(255, 255, 255, .65);
+    border-radius: 20px;
+    color: var(--rm-white);
+    font-size: 12px;
+    font-weight: 500;
+    transition: background .18s, border-color .18s;
+  }
+  .bento-card:hover .bento-cta {
+    background: var(--rm-blue);
+    border-color: var(--rm-blue);
+  }
+
+  /* Comparison Table & Route */
+  .compare-band {
+    padding: 56px 0;
+    background: #000000;
+    border-top: 1px solid var(--rm-line);
+  }
+  .compare {
+    overflow-x: auto;
+    border: 1px solid var(--rm-line);
+    background: var(--rm-card);
+  }
+  table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 14px 18px; border-bottom: 1px solid var(--rm-line); text-align: left; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { color: var(--rm-white); font-weight: 600; background: #12151c; border-bottom: 2px solid var(--rm-blue); }
+  td { color: #b7beca; line-height: 1.6; }
+  td:first-child { color: var(--rm-white); font-weight: 600; white-space: nowrap; }
+
+  .route {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: 28px;
+    border: 1px solid var(--rm-line);
+    background: var(--rm-card);
+  }
+  .route-step {
+    padding: 20px 22px;
+    border-right: 1px solid var(--rm-line);
+  }
+  .route-step:last-child { border-right: 0; }
+  .route-step small {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--rm-blue);
+    font: 700 11px/1 var(--rm-mono);
+  }
+  .route-step b { display: block; color: var(--rm-white); font-size: 15px; }
+  .route-step span { display: block; margin-top: 6px; color: var(--rm-muted); font-size: 12px; line-height: 1.55; }
+
+  footer {
+    background: var(--rm-footer);
+    border-top: 1px solid rgba(255, 255, 255, .08);
+    padding: 28px 0;
+    color: #c4c8ca;
+    font-size: 12px;
+  }
+  .footer-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    width: min(1200px, calc(100% - 40px));
+    margin: 0 auto;
+  }
+
+  @media (max-width: 960px) {
+    .hero { grid-template-columns: 1fr; padding: 36px 0; }
+    .hero-stage { height: 380px; }
+    .bento-grid { grid-template-columns: repeat(2, 1fr); }
+    .route { grid-template-columns: repeat(2, 1fr); }
+    .route-step { border-bottom: 1px solid var(--rm-line); }
+  }
+  @media (max-width: 600px) {
+    header nav a:not(.nav-cta) { display: none; }
+    .brand small { display: none; }
+    .bento-grid { grid-template-columns: 1fr; }
+    .bento-card.wide { grid-column: auto; }
+    .stage-telemetry { grid-template-columns: 1fr; }
     .route { grid-template-columns: 1fr; }
-    .route-step:not(:last-child)::after { content: "↓"; top: auto; right: 20px; bottom: -7px; display: block; }
+    .footer-inner { flex-direction: column; align-items: flex-start; }
   }
 </style>
 </head>
 <body>
-<div class="shell">
-  <header>
-    <div class="brand"><span>SO(3)</span>三维旋转交互教程</div>
-    <nav><a href="#path">课程目录</a><a href="#compare">表示对比</a>
-      <a class="nav-action" href="rotation_representations/">打开交互总览 →</a></nav>
-  </header>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./">
+      <span class="brand-mark">R</span>
+      <span>ROBOMASTER</span>
+      <small>三维旋转与姿态解算</small>
+    </a>
+    <nav>
+      <a href="#modules">课程专题</a>
+      <a href="#compare">表示对比</a>
+      <a href="#route">学习路线</a>
+      <a class="nav-cta" href="rotation_representations/">进入演示 ›</a>
+    </nav>
+  </div>
+</header>
 
-  <main>
-    <div class="hero">
+<main>
+  <section class="hero-band">
+    <div class="shell hero">
       <div>
-        <p class="eyebrow">Interactive rotation course</p>
-        <h1>从几何旋转到<em>姿态表示</em></h1>
-        <p class="lead">用同一套交互模型理解旋转矩阵、旋转矢量、单位四元数和欧拉角。每个专题都把物理运动、参数空间和数值限制放在一起展示。</p>
+        <p class="eyebrow">ROBOMASTER · 26国赛版轮腿英雄</p>
+        <h1>从轮腿姿态到<span>旋转数学</span></h1>
+        <p class="lead">写轮腿平衡与云台解算时，旋转矩阵、旋转矢量、四元数和欧拉角经常在代码里打架。这里拿 26 国赛版轮腿英雄作参照——轮足着地，Z 轴指天管偏航，左右腿一高一低算横滚，前后倾仰算俯仰——把四种写法放进同一台车里对照看。</p>
         <div class="hero-actions">
-          <a class="button" href="rotation_representations/">先看三种表示总览 <span>→</span></a>
-          <a class="button secondary" href="euler_rotation_theorem/">从欧拉旋转定理开始</a>
+          <a class="btn-pill" href="rotation_representations/">进入总览演示 ›</a>
+          <a class="btn-ghost" href="euler_angles/">看欧拉角万向锁</a>
         </div>
       </div>
-      <div class="hero-visual" aria-label="旋转轴、旋转矩阵基轴和四元数轨迹示意图">
-        <svg viewBox="0 0 500 400" role="img">
-          <defs>
-            <marker id="arrow-red" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#e97c74"/></marker>
-            <marker id="arrow-green" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#70d294"/></marker>
-            <marker id="arrow-blue" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#79a8ef"/></marker>
-          </defs>
-          <g stroke="#34453f" stroke-width="1">
-            <path d="M56 320L244 220L444 307M89 340L276 238M131 359L313 259M183 375L354 280"/>
-            <path d="M56 320L183 375M101 296L228 352M148 271L276 328M197 245L322 304M244 220L368 280M294 241L414 256"/>
-          </g>
-          <g transform="translate(247 223)">
-            <ellipse rx="135" ry="68" transform="rotate(-20)" fill="none" stroke="#5d9c90" stroke-dasharray="6 6"/>
-            <path d="M-80 20L88-35" stroke="#e97c74" stroke-width="4" marker-end="url(#arrow-red)"/>
-            <path d="M-22 60L33-94" stroke="#70d294" stroke-width="4" marker-end="url(#arrow-green)"/>
-            <path d="M-30 38L-78-76" stroke="#79a8ef" stroke-width="4" marker-end="url(#arrow-blue)"/>
-            <path d="M-52 24L60 4L81 21L-38 43Z" fill="#367f9b" opacity=".88"/>
-            <path d="M-4 30L-12-36L16-47L29 25Z" fill="#b84d4a" opacity=".9"/>
-            <circle r="6" fill="#dce9e3"/>
-          </g>
-          <text x="348" y="181" fill="#e97c74" font-size="11">r₁ = Reₓ</text>
-          <text x="286" y="117" fill="#70d294" font-size="11">r₂ = Reᵧ</text>
-          <text x="130" y="139" fill="#79a8ef" font-size="11">r₃ = Re_z</text>
-        </svg>
-        <div class="visual-card matrix">R ∈ SO(3)<br>det R = 1</div>
-        <div class="visual-card vector">r = θu<br>‖r‖ ≤ π</div>
-        <div class="visual-card quaternion">q = (w, s)<br>q ≡ −q</div>
+
+      <div class="hero-stage" aria-label="26国赛版轮腿英雄机器人三维姿态实时预览">
+        <canvas id="hero-canvas"></canvas>
+        <div class="stage-bar">
+          <div class="stage-tag">26国赛版 · 轮腿英雄总装</div>
+          <button type="button" class="stage-toggle" id="hero-toggle">暂停旋转</button>
+        </div>
+        <div class="stage-telemetry">
+          <div class="tele-box"><b>IMU Z-Y′-X″</b><span id="hero-euler">0.0° / 0.0° / 0.0°</span></div>
+          <div class="tele-box"><b>ROTATION VECTOR</b><span id="hero-rotvec">θ = 0.0°</span></div>
+          <div class="tele-box"><b>UNIT QUATERNION</b><span id="hero-quat">q = (1.00, 0, 0, 0)</span></div>
+        </div>
       </div>
     </div>
+  </section>
 
-    <section id="path">
-      <div class="section-head"><h2>课程目录</h2><p>建议先看总览建立整体印象，再进入各表示方法。每个页面都可以通过左上角课程目录切换。</p></div>
-      <div class="path">
-        <a class="card featured" href="rotation_representations/"><span class="card-number">01 · OVERVIEW</span><h3>旋转表示总览</h3>
-          <p>把同一个物理姿态、旋转矩阵基轴、旋转矢量 π 主值球和四元数双覆盖放进同一页面，并对照欧拉角万向锁。</p>
-          <div class="tags"><span class="tag">万向锁</span><span class="tag">π 分支</span><span class="tag">q / −q</span><span class="tag">实时转换</span></div></a>
-        <a class="card" href="euler_rotation_theorem/"><span class="card-number">02 · GEOMETRY</span><h3>欧拉旋转定理</h3>
-          <p>理解任意绕原点的三维旋转，都等价于绕某一根固定轴旋转一次。</p><div class="tags"><span class="tag">定轴旋转</span><span class="tag">特征轴</span></div></a>
-        <a class="card" href="rotation_matrix/"><span class="card-number">03 · MATRIX</span><h3>旋转矩阵</h3>
-          <p>观察矩阵三列的几何含义、正交约束、行列式以及旋转次序为何不可交换。</p><div class="tags"><span class="tag">SO(3)</span><span class="tag">基向量</span><span class="tag">乘法次序</span></div></a>
-        <a class="card" href="rotation_vector/"><span class="card-number">04 · LIE ALGEBRA</span><h3>旋转矢量</h3>
-          <p>用方向表示转轴、长度表示角度，并观察 π 主值球边界上的不连续性。</p><div class="tags"><span class="tag">轴角</span><span class="tag">Rodrigues</span><span class="tag">指数映射</span></div></a>
-        <a class="card" href="unit_quaternion/"><span class="card-number">05 · QUATERNION</span><h3>单位四元数</h3>
-          <p>理解半角编码、四元数夹乘、单位约束和 q 与 −q 的双覆盖关系。</p><div class="tags"><span class="tag">S³</span><span class="tag">半角</span><span class="tag">双覆盖</span></div></a>
-        <a class="card" href="euler_angles/"><span class="card-number">06 · EULER ANGLES</span><h3>欧拉角与万向锁</h3>
-          <p>区分内禀与外禀旋转，观察 Z–Y′–X″ 次序以及 pitch=±90° 时的秩亏。</p><div class="tags"><span class="tag">yaw / pitch / roll</span><span class="tag">24 种约定</span><span class="tag">奇异性</span></div></a>
+  <section class="section-band" id="modules">
+    <div class="shell">
+      <div class="section-head">
+        <h2>六个专题</h2>
+        <p>所有页面都用同一台轮腿英雄作为参考刚体，鼠标拖拽可换视角，右上角可以收起侧边栏。</p>
       </div>
-    </section>
+      <div class="bento-grid">
+        <a class="bento-card wide" href="rotation_representations/">
+          <div>
+            <span class="bento-num">01 / OVERVIEW</span>
+            <h3>旋转表示总览</h3>
+            <p>四块画面同时看同一台车：上面对照物理朝向与矩阵三列，下面对照旋转矢量 π 主值球和四元数大圆轨迹。</p>
+          </div>
+          <span class="bento-cta">打开演示 ›</span>
+        </a>
+        <a class="bento-card" href="euler_rotation_theorem/">
+          <div>
+            <span class="bento-num">02 / THEOREM</span>
+            <h3>欧拉旋转定理</h3>
+            <p>车体绕定点连转三次，最终落下的朝向总能改写成绕某一根固定轴转一次。</p>
+          </div>
+          <span class="bento-cta">打开演示 ›</span>
+        </a>
+        <a class="bento-card" href="rotation_matrix/">
+          <div>
+            <span class="bento-num">03 / SO(3)</span>
+            <h3>旋转矩阵</h3>
+            <p>矩阵的三列就是车体前、左、上三根轴在世界里的朝向；先 X 后 Y 和先 Y 后 X 停不到同一处。</p>
+          </div>
+          <span class="bento-cta">打开演示 ›</span>
+        </a>
+        <a class="bento-card wide" href="euler_angles/">
+          <div>
+            <span class="bento-num">06 / SINGULARITY</span>
+            <h3>欧拉角与万向锁</h3>
+            <p>按 Z–Y′–X″ 顺序拆开偏航、俯仰与横滚，俯仰推到 ±90° 时第一轴与第三轴会拧成同一根线。</p>
+          </div>
+          <span class="bento-cta">打开演示 ›</span>
+        </a>
+        <a class="bento-card" href="rotation_vector/">
+          <div>
+            <span class="bento-num">04 / LIE ALGEBRA</span>
+            <h3>旋转矢量</h3>
+            <p>用方向表示转轴、长度表示角度，看清转动跨过 180° 时主值向量为何跳到球面另一端。</p>
+          </div>
+          <span class="bento-cta">打开演示 ›</span>
+        </a>
+        <a class="bento-card" href="unit_quaternion/">
+          <div>
+            <span class="bento-num">05 / QUATERNION</span>
+            <h3>单位四元数</h3>
+            <p>弄清为什么编码要用半角 θ/2，以及车体转整整一圈后 q 为何变成了 −q。</p>
+          </div>
+          <span class="bento-cta">打开演示 ›</span>
+        </a>
+      </div>
+    </div>
+  </section>
 
-    <section id="compare">
-      <div class="section-head"><h2>四种表示怎样分工</h2><p>它们描述的是同一个旋转，但参数空间、约束和适用任务不同。</p></div>
+  <section class="compare-band" id="compare">
+    <div class="shell">
+      <div class="section-head">
+        <h2>四种姿态表示工程对比</h2>
+        <p>在机器人 IMU 解算、云台控制与状态估计中，各种参数化方法各有适用场景。</p>
+      </div>
       <div class="compare"><table>
-        <thead><tr><th>表示</th><th>参数</th><th>主要优点</th><th>需要注意</th><th>常见用途</th></tr></thead>
+        <thead><tr><th>表示方法</th><th>参数维度与约束</th><th>核心优势</th><th>工程限制</th><th>典型应用</th></tr></thead>
         <tbody>
-          <tr><td>旋转矩阵</td><td>9 个数，6 个约束</td><td>直接作用于向量；没有姿态奇异点</td><td>参数冗余；数值积分后需要重新正交化</td><td>坐标变换、批量旋转向量</td></tr>
-          <tr><td>旋转矢量</td><td>3 个数</td><td>紧凑；小扰动和优化表达自然</td><td>π 处存在主值分支；2π 处指数映射退化</td><td>李代数、误差状态、非线性优化</td></tr>
-          <tr><td>单位四元数</td><td>4 个数，1 个约束</td><td>积分和插值平滑；没有万向锁</td><td>q 与 −q 等价；必须保持单位长度</td><td>姿态状态、SLERP、实时估计</td></tr>
-          <tr><td>欧拉角</td><td>3 个数</td><td>含义直观；便于显示和人工输入</td><td>依赖旋转次序；存在万向锁</td><td>界面显示、机械限位、指令输入</td></tr>
+          <tr><td>旋转矩阵 R ∈ SO(3)</td><td>9 个数，6 个正交约束</td><td>直接旋转向量；无姿态奇异点</td><td>参数冗余；积分后需正交化</td><td>坐标系变换、点云批量变换</td></tr>
+          <tr><td>旋转矢量 r = θu</td><td>3 个数（无约束）</td><td>最紧凑；切空间误差更新自然</td><td>‖r‖ = π 处有主值分支跳变</td><td>ESKF 误差状态、李代数优化</td></tr>
+          <tr><td>单位四元数 q ∈ S³</td><td>4 个数，1 个单位约束</td><td>插值平滑；无万向锁奇异</td><td>q 与 −q 表示同一姿态</td><td>IMU 姿态解算、SLERP 插值</td></tr>
+          <tr><td>欧拉角 (ψ, θ, φ)</td><td>3 个角度</td><td>直观易读；方便遥控与限位</td><td>依赖旋转次序；pitch=±90° 锁死</td><td>上位机显示、云台限位</td></tr>
         </tbody>
       </table></div>
-    </section>
 
-    <section>
-      <div class="section-head"><h2>建议学习路线</h2><p>先建立几何图像，再理解参数化，最后比较奇异性和工程取舍。</p></div>
-      <div class="route">
-        <div class="route-step"><b>1 · 几何本质</b><span>欧拉旋转定理与固定旋转轴</span></div>
-        <div class="route-step"><b>2 · 线性作用</b><span>矩阵列向量和坐标变换</span></div>
-        <div class="route-step"><b>3 · 紧凑参数</b><span>旋转矢量和单位四元数</span></div>
-        <div class="route-step"><b>4 · 对比限制</b><span>万向锁、π 分支和双覆盖</span></div>
+      <div class="route" id="route">
+        <div class="route-step"><small>STEP 01</small><b>几何本质</b><span>欧拉旋转定理与定轴等效</span></div>
+        <div class="route-step"><small>STEP 02</small><b>线性变换</b><span>旋转矩阵列向量与非交换性</span></div>
+        <div class="route-step"><small>STEP 03</small><b>紧凑参数</b><span>旋转矢量与单位四元数编码</span></div>
+        <div class="route-step"><small>STEP 04</small><b>奇异分析</b><span>万向锁、π 分支与工程取舍</span></div>
       </div>
-    </section>
-  </main>
-  <footer><span>三维旋转交互教程 · 静态 WebGL 多页面站点</span><span>拖拽场景旋转视角 · 滚轮缩放</span></footer>
-</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <span>ROBOMASTER · 三维旋转与 IMU 姿态解算交互教程</span>
+    <span>轮腿英雄 26 国赛版参考模型 · WebGL 静态站点</span>
+  </div>
+</footer>
+
+<script src="rotation_vector/mat4.js"></script>
+<script src="shared/webgl-kit.js?v=5"></script>
+<script src="shared/models.js?v=5"></script>
+<script>
+(() => {
+  const canvas = document.getElementById('hero-canvas');
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl || !window.RMWebGL || !window.RMModels) return;
+
+  const studio = RMWebGL.createStudioProgram(gl);
+  const grid = RMWebGL.createMesh(gl, RMWebGL.buildStudioGrid(1.65, 8), true);
+  let heroMesh = null;
+  function rebuildHero() {
+    RMWebGL.disposeMesh(gl, heroMesh);
+    heroMesh = RMWebGL.createMesh(gl, RMModels.buildGeometry({ scale: 1.08, colorful: true, xForward: true }));
+  }
+  rebuildHero();
+  RMModels.onChange(rebuildHero);
+
+  const axisSegs = [
+    [[0, 0, 0], [1.2, 0, 0], [0.92, 0.36, 0.36]],
+    [[0, 0, 0], [0, 1.2, 0], [0.30, 0.85, 0.56]],
+    [[0, 0, 0], [0, 0, 1.2], [0.0, 0.53, 0.93]],
+  ];
+  const pos = [], col = [], idx = [];
+  for (const [a, b, c] of axisSegs) {
+    const n = pos.length / 3;
+    pos.push(...a, ...b); col.push(...c, ...c); idx.push(n, n + 1);
+  }
+  const axes = RMWebGL.createMesh(gl, { positions: pos, colors: col, indices: idx }, true);
+
+  let camYaw = 0.65, camPitch = 0.34, dragging = false, px = 0, py = 0;
+  let paused = false, simTime = 0, lastNow = performance.now();
+
+  canvas.addEventListener('pointerdown', e => {
+    dragging = true; px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    camYaw += (e.clientX - px) * 0.008;
+    camPitch = Math.max(-1.15, Math.min(1.15, camPitch + (e.clientY - py) * 0.008));
+    px = e.clientX; py = e.clientY;
+  });
+  canvas.addEventListener('pointerup', () => { dragging = false; });
+  canvas.addEventListener('pointercancel', () => { dragging = false; });
+
+  const toggleBtn = document.getElementById('hero-toggle');
+  toggleBtn.addEventListener('click', () => {
+    paused = !paused;
+    toggleBtn.textContent = paused ? '继续旋转' : '暂停旋转';
+  });
+
+  const eulerEl = document.getElementById('hero-euler');
+  const rotvecEl = document.getElementById('hero-rotvec');
+  const quatEl = document.getElementById('hero-quat');
+
+  function render(now) {
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    if (!paused) {
+      simTime += dt;
+      if (!dragging) camYaw += dt * 0.16;
+    }
+
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(canvas.clientWidth * ratio);
+    const h = Math.round(canvas.clientHeight * ratio);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(...RMWebGL.STUDIO_BG);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+
+    const dist = 3.55;
+    const eye = [
+      Math.sin(camYaw) * Math.cos(camPitch) * dist,
+      -Math.cos(camYaw) * Math.cos(camPitch) * dist,
+      Math.sin(camPitch) * dist + 0.14,
+    ];
+    const proj = mat4.perspective(mat4.create(), Math.PI / 4, w / Math.max(1, h), 0.1, 50);
+    const view = mat4.lookAt(mat4.create(), eye, [0, 0, 0], [0, 0, 1]);
+    RMWebGL.setCamera(gl, studio, proj, view, eye);
+
+    const floorModel = mat4.multiply(mat4.create(), mat4.translate(mat4.create(), 0, 0, -0.78), mat4.rotateX(mat4.create(), Math.PI / 2));
+    RMWebGL.drawMesh(gl, studio, grid, floorModel, true);
+
+    const yaw = 0.62 * Math.sin(simTime * 0.72);
+    const pitch = 0.30 * Math.sin(simTime * 1.05 + 0.4);
+    const roll = 0.24 * Math.cos(simTime * 0.88);
+    const model = mat4.multiply(mat4.create(), mat4.multiply(mat4.create(), mat4.rotateZ(mat4.create(), yaw), mat4.rotateY(mat4.create(), pitch)), mat4.rotateX(mat4.create(), roll));
+
+    RMWebGL.drawMesh(gl, studio, heroMesh, model, false);
+    RMWebGL.drawMesh(gl, studio, axes, model, true);
+
+    const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2);
+    const cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2);
+    const cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
+    let qw = cy * cp * cr + sy * sp * sr;
+    let qx = cy * cp * sr - sy * sp * cr;
+    let qy = cy * sp * cr + sy * cp * sr;
+    let qz = sy * cp * cr - cy * sp * sr;
+    if (qw < 0) { qw = -qw; qx = -qx; qy = -qy; qz = -qz; }
+    const vLen = Math.hypot(qx, qy, qz);
+    const thetaDeg = (2 * Math.atan2(vLen, qw) * 180 / Math.PI).toFixed(1);
+    const deg = v => (v >= 0 ? '+' : '') + (v * 180 / Math.PI).toFixed(1) + '°';
+
+    eulerEl.textContent = `${deg(yaw)} / ${deg(pitch)} / ${deg(roll)}`;
+    rotvecEl.textContent = `θ = ${thetaDeg}° · det R = 1.000`;
+    quatEl.textContent = `(${qw.toFixed(2)}, ${qx.toFixed(2)}, ${qy.toFixed(2)}, ${qz.toFixed(2)})`;
+
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+})();
+</script>
 </body>
 </html>

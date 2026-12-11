@@ -84,6 +84,7 @@
     #scene-hint { left: 12px; bottom: 10px; font-size: 11px; }
   }
 </style>
+<link rel="stylesheet" href="../shared/hud-shell.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -105,16 +106,7 @@
   <div id="panel">
     <h1>旋转矢量</h1>
     <p class="subtitle">Rotation vector · axis-angle</p>
-    <p class="definition">用单位轴 <strong>u</strong> 和角度 <strong>θ</strong> 描述一次旋转；相乘得到 <strong>r = θu</strong>。右侧箭头的方向就是 u，长度对应 θ（弧度）。左侧物体按同一个 r 旋转。</p>
-
-    <div class="section">三个量的物理意义</div>
-    <div class="meaning-list">
-      <div class="meaning-item"><span class="meaning-symbol">u</span><div><b>转轴方向：</b>把它想成穿过刚体的转轴或铰链。位于这条轴上的点保持不动，其余点绕轴画圆。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">θ</span><div><b>转过多少：</b>它不是移动距离，而是绕轴扫过的角度。离轴距离为 ρ 的点会走过长度约为 ρ|θ| 的圆弧。</div></div>
-      <div class="meaning-item"><span class="meaning-symbol">r</span><div><b>把轴与角压成一根矢量：</b>r 的方向给出转轴，长度 ‖r‖ 给出角度。右侧箭头存在于“旋转参数空间”，不是物体上的力或位移。</div></div>
-    </div>
-    <p class="note"><b>注意：</b>它虽然叫“矢量”，两次有限旋转通常不能直接用 r₁ + r₂ 合成；旋转顺序会影响结果。</p>
-
+    <div class="hud-tab-pane" data-tab="control">
     <div class="section">旋转轴 u</div>
     <select id="axis-preset" aria-label="旋转轴预设">
       <option value="oblique">斜轴 (1, 0.7, -0.8)</option>
@@ -152,20 +144,34 @@
       <div><span>测试向量 v′</span><strong id="rotated-value"></strong></div>
     </div>
     <p class="note" id="period-note"></p>
-    <div class="formula"><b>Rodrigues 公式</b><br>v′ = v cos θ + (u × v) sin θ + u(u · v)(1 − cos θ)<br>这里取 v = (1, 0, 0)，左侧橙色箭头是旋转后的 v′。</div>
+    </div>
+    <div class="hud-tab-pane" data-tab="theory">
+    <p class="definition">想用最少的数记住一次转动，就拿单位转轴 <strong>u</strong> 乘以转角弧度 <strong>θ</strong>，写成一根向量 <strong>r = θu</strong>。右边参数空间里箭头的朝向就是转轴，箭杆多长就代表转了多少弧度；左边轮腿车严格跟着这个 r 转动。</p>
+
+    <div class="section">三个量各管什么</div>
+    <div class="meaning-list">
+      <div class="meaning-item"><span class="meaning-symbol">u</span><div><b>转轴方向：</b>把它当成穿过车体的转轴，落在这根轴上的点原地不动，其他零件都绕着它画圆。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">θ</span><div><b>转了多少：</b>车体绕轴扫过的角度；离轴心越远的轮毂或炮口，走过的圆弧就越长。</div></div>
+      <div class="meaning-item"><span class="meaning-symbol">r</span><div><b>压成一根矢量：</b>右边的箭头待在旋转参数空间里，并不推动车身平移——箭头越长只代表转角越大，碰上半径 π（180°）的虚线球壳后，等价主值就会从球面另一端缩短回来。</div></div>
+    </div>
+    <p class="note">别被“矢量”两个字骗了：两次有限旋转通常不能直接相加（r₁ + r₂），只有在优化或滤波里做极小步长增量时才近似可加。</p>
+    <div class="formula"><b>Rodrigues 公式</b><br>v′ = v cos θ + (u × v) sin θ + u(u · v)(1 − cos θ)<br>图里取初始前向 v = (1, 0, 0)，左边橙色箭头就是转完之后的 v′。</div>
     <div class="section">图例</div>
     <div class="legend">
-      <div><span class="dot" style="background:#e7a35d"></span>橙色 v′：测试向量 v 旋转后的方向</div>
-      <div><span class="dot" style="background:#9da9a3"></span>灰色 v：初始测试向量，恰好沿世界 +X</div>
-      <div><span class="dot" style="background:#81d4d3"></span>青色 r = θu：旋转参数，不是空间位移；虚线球壳为 ‖r‖ = π</div>
-      <div><span class="dot" style="background:#87dcb0"></span>绿色 u：物理空间中的单位旋转轴</div>
-      <div>左侧 X_w/Y_w/Z_w 是世界坐标轴；右侧 r_x/r_y/r_z 是旋转矢量参数轴。</div>
+      <div><span class="dot" style="background:#e7a35d"></span>橙色 v′：车头方向转完后的朝向</div>
+      <div><span class="dot" style="background:#9da9a3"></span>灰色 v：初始前向（世界 +X）</div>
+      <div><span class="dot" style="background:#81d4d3"></span>青色 r = θu：旋转矢量，虚线球壳半径对应 π（180°）</div>
+      <div><span class="dot" style="background:#87dcb0"></span>绿色 u：物理空间里的单位旋转轴</div>
+      <div>左侧 X_w/Y_w/Z_w 是世界坐标系（Z 指天）；右侧 r_x/r_y/r_z 是旋转矢量参数轴。</div>
+    </div>
     </div>
   </div>
 </div>
 <script src="mat4.js"></script>
 <script src="geometry.js"></script>
-<script src="main.js"></script>
-<script src="../site-nav.js"></script>
+<script src="../shared/webgl-kit.js?v=5"></script>
+<script src="../shared/models.js?v=5"></script>
+<script src="../shared/hud-shell.js?v=5"></script>
+<script src="main.js?v=5"></script>
 </body>
 </html>

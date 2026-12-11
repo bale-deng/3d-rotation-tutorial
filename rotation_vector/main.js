@@ -8,52 +8,8 @@
     return;
   }
 
-  const vs = `
-    attribute vec3 aPosition, aNormal, aColor;
-    uniform mat4 uProjection, uView, uModel;
-    uniform float uUnlit;
-    varying vec3 vColor;
-    void main() {
-      vec3 n = normalize(mat3(uModel) * aNormal);
-      float diffuse = 0.55 + 0.45 * max(dot(n, normalize(vec3(0.35, 0.8, 0.6))), 0.0);
-      vColor = aColor * mix(diffuse, 1.0, uUnlit);
-      gl_Position = uProjection * uView * uModel * vec4(aPosition, 1.0);
-    }`;
-  const fs = `precision mediump float; varying vec3 vColor;
-    void main() { gl_FragColor = vec4(vColor, 1.0); }`;
-  function compile(type, source) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
-    return shader;
-  }
-  const program = gl.createProgram();
-  gl.attachShader(program, compile(gl.VERTEX_SHADER, vs));
-  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fs));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  const attr = ['Position', 'Normal', 'Color'].map(name => gl.getAttribLocation(program, `a${name}`));
-  const uniforms = ['Projection', 'View', 'Model', 'Unlit'].map(name => gl.getUniformLocation(program, `u${name}`));
-  function buffer(data, target) {
-    const out = gl.createBuffer();
-    gl.bindBuffer(target, out);
-    gl.bufferData(target, data, gl.STATIC_DRAW);
-    return out;
-  }
-  function mesh(geometry, lines = false) {
-    return {
-      buffers: [
-        buffer(new Float32Array(geometry.positions), gl.ARRAY_BUFFER),
-        buffer(new Float32Array(geometry.normals || Array(geometry.positions.length).fill(0)), gl.ARRAY_BUFFER),
-        buffer(new Float32Array(geometry.colors), gl.ARRAY_BUFFER),
-      ],
-      indices: buffer(new Uint16Array(geometry.indices), gl.ELEMENT_ARRAY_BUFFER),
-      count: geometry.indices.length,
-      mode: lines ? gl.LINES : gl.TRIANGLES,
-    };
-  }
+  const studio = RMWebGL.createStudioProgram(gl);
+  const mesh = (geometry, lines = false) => RMWebGL.createMesh(gl, geometry, lines);
   function lineSegments(segments) {
     const positions = [], colors = [], indices = [];
     for (const [a, b, color] of segments) {
@@ -79,8 +35,14 @@
   const scale = 0.32;
   const sphere = lineSegments(['xy', 'xz', 'yz'].flatMap(plane =>
     ringSegments(Math.PI * scale, plane, [0.31, 0.46, 0.43], true)));
-  const grid = mesh(buildGrid(1.7, 8, [0.24, 0.32, 0.3]), true);
-  const plane = mesh(buildAirplane(1, true));
+  const grid = mesh(RMWebGL.buildStudioGrid(1.7, 8), true);
+  let plane = null;
+  function rebuildModels() {
+    RMWebGL.disposeMesh(gl, plane);
+    plane = mesh(RMModels.buildGeometry({ scale: 1, colorful: true, xForward: true }));
+  }
+  rebuildModels();
+  RMModels.onChange(rebuildModels);
   const axes = lineSegments([
     [[0, 0, 0], [1.35, 0, 0], [0.86, 0.4, 0.36]],
     [[0, 0, 0], [0, 1.35, 0], [0.48, 0.82, 0.55]],
@@ -108,7 +70,19 @@
   const vectorTag = document.getElementById('vector-tag');
   let axis = normalize([1, 0.7, -0.8]);
   let progress = 1, playing = false, lastFrame = 0;
-  let yaw = 0.36, pitch = 0.33, distance = 10.9;
+  let yaw = 0.36, targetYaw = 0.36;
+  let pitch = 0.33, targetPitch = 0.33;
+  let distance = 8.5, targetDistance = 8.5;
+  if (window.RMViewport) {
+    RMViewport.registerCamera({
+      setPreset(name) {
+        if (name === 'top') { targetYaw = 0; targetPitch = 1.28; targetDistance = 8.8; }
+        else if (name === 'front') { targetYaw = Math.PI / 2; targetPitch = 0.08; targetDistance = 8.3; }
+        else { targetYaw = 0.36; targetPitch = 0.33; targetDistance = 8.5; }
+      },
+      reset() { targetYaw = 0.36; targetPitch = 0.33; targetDistance = 8.5; },
+    });
+  }
 
   function readAxis() {
     const raw = axisFields.map(field => Number(field.value));
@@ -156,28 +130,20 @@
   });
   canvas.addEventListener('pointermove', event => {
     if (!dragging) return;
-    yaw += (event.clientX - pointerX) * 0.006;
-    pitch = Math.max(-1.3, Math.min(1.3, pitch + (event.clientY - pointerY) * 0.006));
+    targetYaw += (event.clientX - pointerX) * 0.006;
+    targetPitch = Math.max(-1.3, Math.min(1.3, targetPitch + (event.clientY - pointerY) * 0.006));
     pointerX = event.clientX; pointerY = event.clientY;
   });
   canvas.addEventListener('pointerup', () => { dragging = false; });
   canvas.addEventListener('pointercancel', () => { dragging = false; });
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
-    distance = Math.max(8, Math.min(20, distance * Math.exp(event.deltaY * 0.001)));
+    targetDistance = Math.max(5.5, Math.min(18, targetDistance * Math.exp(event.deltaY * 0.001)));
   }, { passive: false });
 
   function translate(x, y, z) { return mat4.translate(mat4.create(), x, y, z); }
   function draw(object, model, unlit = false) {
-    for (let i = 0; i < 3; i++) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, object.buffers[i]);
-      gl.enableVertexAttribArray(attr[i]);
-      gl.vertexAttribPointer(attr[i], 3, gl.FLOAT, false, 0, 0);
-    }
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, object.indices);
-    gl.uniformMatrix4fv(uniforms[2], false, model);
-    gl.uniform1f(uniforms[3], unlit ? 1 : 0);
-    gl.drawElements(object.mode, object.count, gl.UNSIGNED_SHORT, 0);
+    RMWebGL.drawMesh(gl, studio, object, model, unlit);
   }
   function basisZ(direction) {
     const z = normalize(direction);
@@ -235,7 +201,7 @@
     if (w <= 0) return;
     element.style.left = `${Math.max(42, Math.min(canvas.clientWidth - 42,
       (1 + projection[0] * vx / w) * canvas.clientWidth / 2))}px`;
-    element.style.top = `${Math.max(72, Math.min(canvas.clientHeight - 34,
+    element.style.top = `${Math.max(100, Math.min(canvas.clientHeight - 40,
       (1 - projection[5] * vy / w) * canvas.clientHeight / 2))}px`;
   }
   const add = (origin, direction, length = 1) =>
@@ -246,27 +212,29 @@
       lastFrame = now;
       if (progress >= 1) pause();
     }
+    yaw += (targetYaw - yaw) * 0.18;
+    pitch += (targetPitch - pitch) * 0.18;
+    distance += (targetDistance - distance) * 0.18;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width; canvas.height = height;
     }
     gl.viewport(0, 0, width, height);
-    gl.clearColor(0.09, 0.12, 0.115, 1);
+    gl.clearColor(...RMWebGL.STUDIO_BG);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     const aspect = width / Math.max(height, 1);
-    const cameraDistance = Math.max(distance, 9.8 / aspect);
+    const cameraDistance = Math.max(distance, 7.4 / aspect);
     const eye = [Math.sin(yaw) * Math.cos(pitch) * cameraDistance,
-      Math.sin(pitch) * cameraDistance, Math.cos(yaw) * Math.cos(pitch) * cameraDistance];
+      -Math.cos(yaw) * Math.cos(pitch) * cameraDistance, Math.sin(pitch) * cameraDistance];
     const projection = mat4.perspective(mat4.create(), Math.PI / 4, aspect, 0.1, 100);
-    const view = mat4.lookAt(mat4.create(), eye, [0, 0, 0], [0, 1, 0]);
-    gl.uniformMatrix4fv(uniforms[0], false, projection);
-    gl.uniformMatrix4fv(uniforms[1], false, view);
-    const left = translate(-2.25, 0, 0), right = translate(2.25, 0, 0);
+    const view = mat4.lookAt(mat4.create(), eye, [0, 0, 0], [0, 0, 1]);
+    RMWebGL.setCamera(gl, studio, projection, view, eye);
+    const left = translate(-2.05, 0, 0), right = translate(2.05, 0, 0);
     const theta = Number(angleInput.value) * progress * Math.PI / 180;
     const vPrime = rotatedVector(axis, theta);
-    draw(grid, translate(-2.25, -1.18, 0), true);
+    draw(grid, mat4.multiply(mat4.create(), translate(-2.05, 0, -1.05), mat4.rotateX(mat4.create(), Math.PI / 2)), true);
     draw(axes, left, true);
     draw(axes, right, true);
     draw(sphere, right, true);
@@ -275,7 +243,7 @@
     drawArrow(left, [1, 0, 0], 1.5, 'start');
     drawArrow(left, vPrime, 1.55, 'rotated');
     drawArrow(right, axis, theta * scale, 'vector');
-    const leftOrigin = [-2.25, 0, 0], rightOrigin = [2.25, 0, 0];
+    const leftOrigin = [-2.05, 0, 0], rightOrigin = [2.05, 0, 0];
     projectTag(document.getElementById('left-axis-x-tag'), add(leftOrigin, [1, 0, 0], 1.58), projection, view);
     projectTag(document.getElementById('left-axis-y-tag'), add(leftOrigin, [0, 1, 0], 1.48), projection, view);
     projectTag(document.getElementById('left-axis-z-tag'), add(leftOrigin, [0, 0, 1], 1.48), projection, view);

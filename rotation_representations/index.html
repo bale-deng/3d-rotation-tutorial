@@ -117,6 +117,7 @@
     .consistency, .links { grid-template-columns: 1fr; }
   }
 </style>
+<link rel="stylesheet" href="../shared/hud-shell.css?v=5">
 </head>
 <body>
 <div id="app">
@@ -136,8 +137,7 @@
   <aside id="panel">
     <h1>三维旋转的三种表示</h1>
     <p class="subtitle">Rotation matrix · Rotation vector · Unit quaternion</p>
-    <p class="definition">上方先看<strong>同一个物理姿态</strong>，其余三个窗口分别展示表示本身的结构。切到万向锁时，欧拉角的两个转轴重合，但 R、r、q 依然能表示这个姿态；切到另外两个场景可观察旋转矢量的 π 分支和四元数的双覆盖。</p>
-
+    <div class="hud-tab-pane" data-tab="control">
     <div class="section">选择要观察的现象</div>
     <div class="scenario-grid">
       <button data-mode="lock" class="active">欧拉角万向锁<br>pitch → 90°</button>
@@ -193,6 +193,9 @@
         <div class="warning ok" id="quaternion-note"></div>
       </article>
     </div>
+    </div>
+    <div class="hud-tab-pane" data-tab="theory">
+    <p class="definition">上面两个窗口摆着同一台轮腿英雄：初始时轮足踩实地面，Z 轴指天（yaw），X 轴顺炮管向前（roll），Y 轴沿轮轴向左（pitch）。切到万向锁时，欧拉角的两个转轴撞到一起，旋转矩阵 R、旋转矢量 r 和单位四元数 q 仍旧算得稳稳当当；后两个场景则能看到 180° 主值跳变和 360° 符号翻转。</p>
 
     <div class="section">转换链</div>
     <div class="pipeline">
@@ -202,39 +205,42 @@
     </div>
     <div class="formula"><b>旋转矢量 → 四元数</b><br>q = [cos(θ/2), u sin(θ/2)]</div>
     <div class="formula"><b>旋转矢量 → 旋转矩阵</b><br>R = I + sinθ [u]× + (1 − cosθ)[u]×²</div>
-    <div class="formula"><b>四元数 → 旋转矩阵</b><br>R(q) 中每个元素都是 w、x、y、z 的二次式；q 与 −q 得到相同的 R。</div>
+    <div class="formula"><b>四元数 → 旋转矩阵</b><br>R(q) 里每一项都是 w、x、y、z 的二次式，负号成对抵消，所以 q 和 −q 算出完全相同的矩阵 R。</div>
 
-    <div class="section">三条路径必须得到同一结果</div>
-    <p class="hint">固定输入向量 v = (1, 0.35, −0.2)，分别用三种表示旋转。误差应接近浮点计算精度。</p>
+    <div class="section">三条路径算出同一个方向</div>
+    <p class="hint">拿固定向量 v = (1, 0.35, −0.2) 分别用三种公式旋转，三者的差值只在浮点误差量级。</p>
     <div class="value" id="vector-results"></div>
     <div class="consistency">
       <div class="metric">矩阵 vs Rodrigues<b id="error-matrix-vector">0.000e+0</b></div>
       <div class="metric">矩阵 vs 四元数<b id="error-matrix-quaternion">0.000e+0</b></div>
     </div>
 
-    <div class="section">工程上怎样选择</div>
+    <div class="section">工程里怎么分工</div>
     <table>
-      <thead><tr><th>表示</th><th>优势</th><th>需要注意</th></tr></thead>
+      <thead><tr><th>表示</th><th>好用之处</th><th>留神的地方</th></tr></thead>
       <tbody>
-        <tr><td>旋转矩阵</td><td>直接旋转向量；组合直观；没有姿态奇异点</td><td>9 个数有冗余，累计计算后要重新正交化</td></tr>
-        <tr><td>旋转矢量</td><td>只有 3 个数；适合小扰动、优化和李代数</td><td>π 处分支不连续；展开到 2π 后指数映射退化</td></tr>
-        <tr><td>单位四元数</td><td>连续积分方便；插值平滑；没有万向锁</td><td>q 与 −q 相同；必须维持单位长度</td></tr>
+        <tr><td>旋转矩阵</td><td>直接乘向量就出坐标，组合干脆，没有姿态奇异点</td><td>9 个数冗余，连乘几百帧后会有漂移，得重新正交化</td></tr>
+        <tr><td>旋转矢量</td><td>只用 3 个数，做小扰动和 ESKF 误差更新最省事</td><td>转过 π 时主值会跳到对径点，2π 处指数映射导数退化</td></tr>
+        <tr><td>单位四元数</td><td>积分支路平滑、插值不绕弯，也没有万向锁</td><td>q 和 −q 对应同一朝向，每步积分后得归一</td></tr>
       </tbody>
     </table>
-    <div class="formula"><b>常见实践</b><br>内部姿态状态用单位四元数；误差更新用小旋转矢量；需要旋转大量向量时转成旋转矩阵。欧拉角通常只用于人机界面显示。</div>
+    <div class="formula">电控和状态估计里的常见做法：拿单位四元数存车身姿态，拿小旋转矢量做增量更新，需要批量转点云或坐标变换时化成旋转矩阵，欧拉角只留到最后给人看或者做限位判断。</div>
 
-    <div class="section">分别深入查看</div>
+    <div class="section">分专题拆开看</div>
     <nav class="links">
       <a href="../rotation_matrix/">旋转矩阵专题 →</a>
       <a href="../rotation_vector/">旋转矢量专题 →</a>
       <a href="../unit_quaternion/">单位四元数专题 →</a>
       <a href="../euler_angles/">欧拉角与万向锁 →</a>
     </nav>
+    </div>
   </aside>
 </div>
 <script src="../rotation_vector/mat4.js"></script>
 <script src="../rotation_vector/geometry.js"></script>
-<script src="main.js"></script>
-<script src="../site-nav.js"></script>
+<script src="../shared/webgl-kit.js?v=5"></script>
+<script src="../shared/models.js?v=5"></script>
+<script src="../shared/hud-shell.js?v=5"></script>
+<script src="main.js?v=5"></script>
 </body>
 </html>
