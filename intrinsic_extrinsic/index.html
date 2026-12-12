@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>内旋与外旋 · WebGL 演示</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #171d1d; color: #e9f0eb;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: flex; min-height: 100vh; }
+  #scene { position: relative; flex: 1; min-width: 0; height: 100vh; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .scene-title { position: absolute; top: 21px; width: 44%; text-align: center;
+    pointer-events: none; font-size: 14px; font-weight: 650; }
+  .scene-title small { display: block; margin-top: 5px; color: #a9bab4; font-size: 11px; font-weight: 400; }
+  .scene-title.intrinsic { left: 3%; color: #ffbd6b; }
+  .scene-title.extrinsic { right: 3%; color: #81dfe0; }
+  .tag { position: absolute; z-index: 2; transform: translate(-50%, -50%); pointer-events: none;
+    white-space: nowrap; border-radius: 4px; padding: 3px 6px; background: #20292ae8;
+    font-size: 11px; font-weight: 650; }
+  .tag.x { color: #ef8580; }
+  .tag.y { color: #83db9e; }
+  .tag.z { color: #86aef0; }
+  .tag.intrinsic-axis { color: #ffc070; }
+  .tag.extrinsic-axis { color: #75dcdf; }
+  #scene-hint { position: absolute; left: 18px; bottom: 16px; color: #9facaa;
+    font-size: 12px; pointer-events: none; }
+  #panel { width: 408px; flex: none; height: 100vh; overflow-y: auto; padding: 22px 24px 36px;
+    border-left: 1px solid #3b4846; background: #222a29; }
+  h1 { margin: 0 0 3px; font-size: 21px; font-weight: 650; }
+  .subtitle { margin: 0 0 17px; color: #aabcb5; font-size: 12px; }
+  .definition { margin: 0 0 17px; padding: 4px 0 4px 12px; border-left: 3px solid #71d4d3;
+    color: #dae7e1; font-size: 13px; line-height: 1.72; }
+  .definition strong { color: #96e7e6; }
+  .key-answer { margin: 0 0 14px; padding: 9px 11px; border-left: 3px solid #e2a15b;
+    background: #2d3331; color: #dbe4df; font-size: 12px; line-height: 1.72; }
+  .key-answer b { color: #ffc27d; }
+  .section { margin: 18px 0 9px; color: #aec5bc; font-size: 12px; font-weight: 650; }
+  .mode-grid { display: grid; grid-template-columns: 1fr; gap: 7px; margin: 8px 0 12px; }
+  .mode-btn { display: block; width: 100%; border: 1px solid #445652; border-radius: 5px;
+    padding: 8px 10px; background: #293432; color: #d6e2dc; text-align: left;
+    font-size: 12px; line-height: 1.45; cursor: pointer; }
+  .mode-btn b { display: block; color: #f1f6f3; font-size: 12px; font-weight: 650; }
+  .mode-btn small { color: #9eb3aa; font-size: 11px; font-weight: 400; }
+  .mode-btn.active { border-color: #0087ee; background: rgba(0, 135, 238, 0.16); }
+  .mode-btn.active b { color: #ffffff; }
+  .slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    margin-top: 9px; font-size: 12px; }
+  .slider-head output { color: #a2e8e6; font-variant-numeric: tabular-nums; font-weight: 650; }
+  input[type="range"] { width: 100%; margin: 7px 0 1px; accent-color: #78d1cb; cursor: pointer; }
+  .stage-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 9px 0; }
+  .stage { padding: 6px 4px; border: 1px solid #465450; border-radius: 4px; text-align: center;
+    color: #acbdb5; font-size: 10px; line-height: 1.35; }
+  .stage.active { border-color: #dfa253; background: #3a3025; color: #ffd08e; }
+  .actions { display: flex; gap: 7px; margin: 11px 0; }
+  button { flex: 1; min-width: 0; border: 0; border-radius: 5px; padding: 8px 6px;
+    background: #40504c; color: #f4f8f6; font-size: 11px; font-weight: 650; cursor: pointer; }
+  button:hover { background: #52655e; }
+  button.primary { background: #328779; }
+  button.primary:hover { background: #46a597; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #a8eeea; outline-offset: 2px; }
+  .status { padding: 9px 10px; border: 1px solid #45665e; border-radius: 6px;
+    background: #273633; font-size: 11px; line-height: 1.7; }
+  .status.equiv { border-color: #3c8c78; background: #1e3530; }
+  .status.diff { border-color: #b07c3d; background: #3a3024; }
+  .status b { color: #9ce4d1; }
+  .status.diff b { color: #ffc273; }
+  .readout { margin-top: 9px; padding: 8px 10px; background: #273330;
+    font-size: 11px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+  .readout-row { display: grid; grid-template-columns: 108px 1fr; gap: 7px; padding: 2px 0; }
+  .readout-row span { color: #aebfb7; }
+  .readout-row strong { color: #aee2d7; text-align: right; overflow-wrap: anywhere; }
+  .convention-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 14px; }
+  .convention-card { padding: 9px 10px; background: #293331; border: 1px solid #3c4b47;
+    color: #cbd9d2; font-size: 12px; line-height: 1.65; }
+  .convention-card b { display: block; margin-bottom: 3px; color: #e8efeb; font-size: 12px; }
+  .convention-card.intrinsic b { color: #ffc070; }
+  .convention-card.extrinsic b { color: #75dcdf; }
+  .formula { margin: 8px 0; padding: 8px 10px; background: #2c3332; border-left: 2px solid #e2a15b;
+    color: #d7e1dc; font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
+  .formula b { color: #ffbe78; }
+  .formula code { color: #aee2d7; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .legend { color: #b8cbc1; font-size: 11px; line-height: 1.9; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .links a { padding: 6px 10px; border: 1px solid #445652; border-radius: 4px; color: #9ce4dd;
+    font-size: 11px; text-decoration: none; }
+  .links a:hover { border-color: #0087ee; color: #ffffff; }
+  @media (max-width: 800px) {
+    #app { flex-direction: column; }
+    #scene { flex: none; width: 100%; height: min(58vh, 500px); min-height: 340px; }
+    #panel { width: 100%; height: auto; overflow: visible; border-left: 0; border-top: 1px solid #3b4846; }
+    .scene-title { top: 11px; font-size: 12px; }
+    .tag.secondary { display: none !important; }
+    .tag { padding: 2px 4px; font-size: 10px; }
+    #scene-hint { left: 11px; bottom: 9px; font-size: 10px; }
+  }
+</style>
+<link rel="stylesheet" href="../shared/hud-shell.css?v=5">
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+    <canvas id="glcanvas" aria-label="内旋与外旋对比 WebGL 演示"></canvas>
+    <div class="scene-title intrinsic">内旋（Intrinsic）<small>左：绕随动机体轴转动 · 矩阵右乘 R ← R·R_axis</small></div>
+    <div class="scene-title extrinsic">外旋（Extrinsic）<small>右：绕固定世界轴转动 · 矩阵左乘 R ← R_axis·R</small></div>
+    <div class="tag x secondary" id="left-x-tag">X_b</div>
+    <div class="tag y secondary" id="left-y-tag">Y_b</div>
+    <div class="tag z secondary" id="left-z-tag">Z_b</div>
+    <div class="tag intrinsic-axis" id="left-active-tag"></div>
+    <div class="tag x secondary" id="right-x-tag">X_w</div>
+    <div class="tag y secondary" id="right-y-tag">Y_w</div>
+    <div class="tag z secondary" id="right-z-tag">Z_w</div>
+    <div class="tag extrinsic-axis" id="right-active-tag"></div>
+    <div id="scene-hint">拖拽旋转视角 · 滚轮缩放</div>
+  </div>
+
+  <aside id="panel">
+    <h1>内旋与外旋</h1>
+    <p class="subtitle">Intrinsic vs. Extrinsic rotations</p>
+    <div class="hud-tab-pane" data-tab="control">
+      <div class="section">对照模式</div>
+      <div class="mode-grid">
+        <button type="button" class="mode-btn active" id="mode-same" data-mode="same-order">
+          <b>同序对照（都按 Z → Y → X）</b>
+          <small>顺序与角度完全相同：第二步起转轴分叉，终点不同</small>
+        </button>
+        <button type="button" class="mode-btn" id="mode-equiv" data-mode="reverse-equiv">
+          <b>逆序等价（内旋 Z→Y′→X″ ≡ 外旋 X→Y→Z）</b>
+          <small>右侧按相反顺序绕固定世界轴：路径不同，终点重合</small>
+        </button>
+      </div>
+
+      <div class="section">三次单轴转角</div>
+      <div class="slider-head"><span>α · 绕 Z 轴（偏航）</span><output id="alpha-value">+45°</output></div>
+      <input id="alpha" type="range" min="-180" max="180" value="45" step="1" aria-label="Z 轴转角">
+      <div class="slider-head"><span>β · 绕 Y 轴（俯仰）</span><output id="beta-value">+40°</output></div>
+      <input id="beta" type="range" min="-180" max="180" value="40" step="1" aria-label="Y 轴转角">
+      <div class="slider-head"><span>γ · 绕 X 轴（横滚）</span><output id="gamma-value">+35°</output></div>
+      <input id="gamma" type="range" min="-180" max="180" value="35" step="1" aria-label="X 轴转角">
+
+      <div class="section">三步对照进度</div>
+      <div class="stage-strip">
+        <div class="stage" id="stage-0">① Z / Z_w</div>
+        <div class="stage" id="stage-1">② Y′ / Y_w</div>
+        <div class="stage" id="stage-2">③ X″ / X_w</div>
+      </div>
+      <div class="slider-head"><span id="progress-label">完整姿态</span><output id="progress-value">100%</output></div>
+      <input id="progress" type="range" min="0" max="1000" value="1000" aria-label="三步对照动画进度">
+      <div class="actions">
+        <button id="play" class="primary">播放三步对照</button>
+        <button id="reset">回到起点</button>
+        <button id="reset-angles">默认角度</button>
+      </div>
+
+      <div class="section">当前转轴与终点对照</div>
+      <div class="status diff" id="mode-status" aria-live="polite"></div>
+      <div class="readout">
+        <div class="readout-row"><span>左侧内旋当前轴</span><strong id="left-axis-value"></strong></div>
+        <div class="readout-row"><span>内旋矩阵乘式</span><strong id="left-formula"></strong></div>
+        <div class="readout-row"><span>右侧外旋当前轴</span><strong id="right-axis-value"></strong></div>
+        <div class="readout-row"><span>外旋矩阵乘式</span><strong id="right-formula"></strong></div>
+        <div class="readout-row"><span>终态矩阵差</span><strong id="matrix-diff"></strong></div>
+      </div>
+    </div>
+
+    <div class="hud-tab-pane" data-tab="theory">
+      <p class="definition">拿同一台刚体模型转三次，只因每一次选定的<strong>转轴跟着模型动</strong>还是<strong>钉死在地面不动</strong>，就会分出<strong>内旋（intrinsic）</strong>与<strong>外旋（extrinsic）</strong>两条截然不同的轨迹。</p>
+
+      <div class="section">在模型上直接看区别</div>
+      <div class="convention-grid">
+        <div class="convention-card intrinsic">
+          <b>内旋（Intrinsic）· 左侧模型</b>
+          每次旋转都绕模型“当前自带、已经跟着歪过去”的坐标轴转，记作 <code>Z → Y′ → X″</code>。拖动进度条能看到左侧橙色转轴与圆环跟着模型一起偏转；代码里每多一步，矩阵往<strong>右边乘</strong>（<code>R ← R · R_axis</code>）。
+        </div>
+        <div class="convention-card extrinsic">
+          <b>外旋（Extrinsic）· 右侧模型</b>
+          每次旋转都绕世界坐标系固定不动的轴转（<code>X_w / Y_w / Z_w</code>），不管模型此刻歪成什么朝向，右侧青色转轴与圆环始终固定在世界坐标系上；代码里每多一步，矩阵往<strong>左边乘</strong>（<code>R ← R_axis · R</code>）。
+        </div>
+      </div>
+
+      <div class="key-answer"><b>为什么同序不同终点，逆序却正好相等？</b><br>
+        把矩阵乘积 <code>R = Rz(α) Ry(β) Rx(γ)</code> 拆成两头读：<br>
+        • <b>从左往右读（内旋，右乘）</b>：先绕初始 <code>Z</code> 转 <code>α</code>，再绕新机体轴 <code>Y′</code> 转 <code>β</code>，最后绕新机体轴 <code>X″</code> 转 <code>γ</code>；<br>
+        • <b>从右往左读（外旋，左乘）</b>：先把 <code>Rx(γ)</code> 作用到模型上（绕固定 <code>X_w</code> 转 <code>γ</code>），再左乘 <code>Ry(β)</code>（绕固定 <code>Y_w</code> 转 <code>β</code>），最后左乘 <code>Rz(α)</code>（绕固定 <code>Z_w</code> 转 <code>α</code>）。<br>
+        同一个矩阵连乘式，正好同时对应<strong>正向内旋</strong>与<strong>逆向外旋</strong>。所以同序（<code>Z→Y→X</code>）时两者结果不同，把外旋顺序反过来（<code>X→Y→Z</code>）才与左侧停在同一个姿态。
+      </div>
+
+      <div class="formula"><b>同序 vs. 逆序公式对照</b><br>
+        • 左侧内旋 <code>Z(α) → Y′(β) → X″(γ)</code>：<code>Rz(α) Ry(β) Rx(γ)</code><br>
+        • 右侧同序外旋 <code>Z_w(α) → Y_w(β) → X_w(γ)</code>：<code>Rx(γ) Ry(β) Rz(α)</code><br>
+        • 右侧逆序外旋 <code>X_w(γ) → Y_w(β) → Z_w(α)</code>：<code>Rz(α) Ry(β) Rx(γ)</code>
+      </div>
+
+      <div class="key-answer"><b>工程里的 IMU 为何普遍选内旋？</b><br>
+        实际姿态解算（Mahony 互补滤波或 EKF / ESKF）内部通常用单位四元数 <code>q</code> 做右乘（内旋）增量递推，以避开万向锁与跳变。对外转成欧拉角给控制环使用时，多采用内旋 <code>Z–Y′–X″</code>，使俯仰与横滚始终随当前朝向转动，载具转向 <code>90°</code> 也不至串轴。若硬件采用右-前-上（<code>+X</code> 右、<code>+Y</code> 前、<code>+Z</code> 上）贴片坐标系，俯仰与横滚轴互换，对应内旋次序则变为 <code>Z–X′–Y″</code>。
+      </div>
+
+      <div class="section">图例</div>
+      <div class="legend">
+        <div><span class="dot" style="background:#f2b45f"></span>左侧橙色箭头与圆环：内旋当前正在绕的随动轴（会跟着模型偏转）</div>
+        <div><span class="dot" style="background:#69d5d2"></span>右侧青色箭头与圆环：外旋当前正在绕的世界轴（始终固定不动）</div>
+        <div><span class="dot" style="background:#ea7770"></span>红 / 绿 / 蓝：左侧为随动机体轴 X_b/Y_b/Z_b；右侧淡色为固定世界轴 X_w/Y_w/Z_w</div>
+      </div>
+
+      <div class="section">延伸阅读</div>
+      <nav class="links">
+        <a href="../euler_angles/">欧拉角与万向锁 →</a>
+        <a href="../rotation_matrix/">旋转矩阵（乘序与列向量） →</a>
+      </nav>
+    </div>
+  </aside>
+</div>
+<script src="../rotation_vector/mat4.js"></script>
+<script src="../rotation_vector/geometry.js"></script>
+<script src="../shared/webgl-kit.js?v=5"></script>
+<script src="../shared/models.js?v=5"></script>
+<script src="../shared/hud-shell.js?v=5"></script>
+<script src="main.js?v=5"></script>
+</body>
+</html>

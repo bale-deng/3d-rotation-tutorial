@@ -10,6 +10,7 @@
     { path: 'rotation_vector/', key: 'rotation_vector', number: '04', title: '旋转矢量', subtitle: '轴角、指数映射与 π 主值球' },
     { path: 'unit_quaternion/', key: 'unit_quaternion', number: '05', title: '单位四元数', subtitle: 'S³、双覆盖与姿态旋转' },
     { path: 'euler_angles/', key: 'euler_angles', number: '06', title: '欧拉角与万向锁', subtitle: '旋转次序、奇异点与速率放大' },
+    { path: 'intrinsic_extrinsic/', key: 'intrinsic_extrinsic', number: '07', title: '内旋与外旋', subtitle: '随动自身轴与固定世界轴对照' },
   ];
   const pathname = window.location.pathname.replace(/\/index\.html$/, '/');
   const currentIndex = pages.findIndex(page => page.key !== 'home' && pathname.includes(`/${page.key}/`));

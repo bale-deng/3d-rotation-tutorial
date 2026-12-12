@@ -13,6 +13,7 @@ window.RMViewport = (() => {
     { path: '../rotation_vector/', key: 'rotation_vector', number: '04', short: '旋转矢量', title: '旋转矢量', subtitle: '轴角、指数映射与 π 主值球' },
     { path: '../unit_quaternion/', key: 'unit_quaternion', number: '05', short: '四元数', title: '单位四元数', subtitle: 'S³、半角编码与双覆盖' },
     { path: '../euler_angles/', key: 'euler_angles', number: '06', short: '欧拉角', title: '欧拉角与万向锁', subtitle: '内禀 Z–Y′–X″ 与奇异性退化' },
+    { path: '../intrinsic_extrinsic/', key: 'intrinsic_extrinsic', number: '07', short: '内旋外旋', title: '内旋与外旋', subtitle: '随动自身轴与固定世界轴对照' },
   ];
 
   let cameraController = null;
