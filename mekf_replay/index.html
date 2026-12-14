@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEKF 实测回放 · ECR-MCU</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #0d0f14; color: #e9f0eb;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #app { display: flex; min-height: 100vh; }
+  #scene {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding-top: 56px;
+    overflow: hidden;
+  }
+  #gl-wrap { position: relative; flex: 1 1 60%; min-height: 240px; overflow: hidden; }
+  #glcanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #charts-wrap {
+    position: relative;
+    flex: 0 0 38%;
+    min-height: 190px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    background: #0a0c10;
+  }
+  #charts-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+  .scene-hud-top {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .scene-title-block { font-size: 13px; font-weight: 650; color: #ffffff; }
+  .scene-title-block small { display: block; margin-top: 3px; color: #96a0b0; font-size: 11px; font-weight: 400; }
+  .event-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge {
+    padding: 4px 9px;
+    border-radius: 100px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(12, 14, 18, 0.82);
+    color: #9ba5b4;
+    font: 600 11px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .badge.ok { border-color: rgba(65, 196, 140, 0.5); background: rgba(24, 72, 54, 0.82); color: #8be8be; }
+  .badge.rej { border-color: rgba(242, 162, 68, 0.6); background: rgba(84, 52, 18, 0.85); color: #ffc67a; }
+  .badge.zaru { border-color: rgba(0, 135, 238, 0.65); background: rgba(14, 54, 92, 0.86); color: #8ad0ff; }
+  .tag {
+    position: absolute; z-index: 2; transform: translate(-50%, -50%); pointer-events: none;
+    white-space: nowrap; border-radius: 4px; padding: 3px 6px; background: rgba(14, 16, 22, 0.88);
+    font-size: 11px; font-weight: 650; border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .tag.x { color: #ef8580; }
+  .tag.y { color: #83db9e; }
+  .tag.z { color: #86aef0; }
+  .tag.acc { color: #ffc278; }
+  .tag.grav { color: #7ae2e6; }
+  #scene-hint { position: absolute; left: 16px; bottom: 12px; color: #8b93a1; font-size: 11px; pointer-events: none; }
+  #panel { width: 344px; flex: none; padding: 20px; background: #14171f; }
+  .dataset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+  .ds-btn {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 5px;
+    padding: 7px 6px;
+    background: #1b2029;
+    color: #c8d0dc;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+  .ds-btn small { display: block; margin-top: 2px; color: #8b93a1; font-size: 10px; font-weight: 400; }
+  .ds-btn.active { border-color: #0087ee; background: rgba(0, 135, 238, 0.2); color: #ffffff; }
+  .ds-btn.active small { color: #a8d4ff; }
+  .slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    margin-top: 6px; font-size: 12px; color: #c7d0dc; }
+  .slider-head output { color: #8ad0ff; font-variant-numeric: tabular-nums; font-weight: 650; }
+  input[type="range"] { width: 100%; margin: 7px 0 6px; accent-color: #0087ee; cursor: pointer; }
+  .actions { display: flex; gap: 6px; margin: 8px 0 10px; }
+  button.ctrl {
+    flex: 1; border: 0; border-radius: 5px; padding: 8px 6px;
+    background: #252b36; color: #f2f4f7; font-size: 11px; font-weight: 650; cursor: pointer;
+  }
+  button.ctrl:hover { background: #313948; }
+  button.ctrl.primary { background: #0087ee; color: #ffffff; }
+  button.ctrl.primary:hover { background: #2493e6; }
+  button.ctrl.speed.active { background: rgba(0, 135, 238, 0.28); border: 1px solid #0087ee; }
+  .readout {
+    padding: 8px 10px; background: #101218; border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px; font-size: 11px; line-height: 1.65; font-variant-numeric: tabular-nums;
+  }
+  .readout-row { display: grid; grid-template-columns: 98px 1fr; gap: 6px; padding: 1px 0; }
+  .readout-row span { color: #8b93a1; }
+  .readout-row strong { color: #e7edf5; text-align: right; overflow-wrap: anywhere; font-weight: 600; }
+  .cov-wrap { margin-top: 6px; overflow: hidden; }
+  .cov-legend {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 5px;
+    color: #9ba5b4; font-size: 10px;
+  }
+  .cov-legend-bar {
+    flex: 1; height: 6px; border-radius: 99px;
+    background: linear-gradient(90deg, hsl(138, 72%, 44%) 0%, hsl(48, 82%, 48%) 52%, hsl(4, 78%, 48%) 100%);
+  }
+  .cov-grid {
+    display: grid;
+    grid-template-columns: 24px repeat(6, minmax(0, 1fr));
+    width: 100%;
+    gap: 2px;
+    font: 9px/22px ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .cov-hdr {
+    height: 22px; line-height: 22px; padding: 0;
+    white-space: nowrap; overflow: hidden; text-align: center;
+    color: #93a0b2; font-weight: 650; background: #141820; border-radius: 2px;
+  }
+  .cov-cell {
+    height: 22px; line-height: 22px; padding: 0;
+    white-space: nowrap; overflow: hidden; text-align: center;
+    border-radius: 2px; color: #eef3f9;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer; transition: border-color 0.12s;
+  }
+  .cov-cell:hover, .cov-cell.active { border-color: #ffffff; }
+  .cov-cell.diag { border-color: rgba(255, 255, 255, 0.34); font-weight: 700; }
+  .cov-hdr.blk-r, .cov-cell.blk-r { box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.28); }
+  .cov-hdr.blk-b, .cov-cell.blk-b { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.28); }
+  .cov-cell.blk-r.blk-b { box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.28); }
+  .cov-inspect {
+    margin-top: 6px; padding: 6px 8px; min-height: 38px;
+    background: #101218; border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px; color: #cdd6e3; font-size: 10.5px; line-height: 1.5;
+  }
+  .cov-inspect b { color: #ffffff; }
+  .cov-caption { margin-top: 6px; color: #95a0b0; font-size: 10px; line-height: 1.55; }
+  .cov-caption div { margin-top: 2px; }
+  .cov-caption b { color: #d5dde8; }
+  .formula { margin: 8px 0; padding: 8px 10px; background: #171b24; border-left: 2px solid #0087ee;
+    color: #d7e1ec; font-size: 11.5px; line-height: 1.72; overflow-wrap: anywhere; }
+  .formula b { color: #7cc4ff; }
+  .formula code { color: #a7e2d6; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .legend { color: #b8c2d0; font-size: 11px; line-height: 1.85; }
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+  @media (max-width: 800px) {
+    #app { flex-direction: column; }
+    #scene { height: 74vh; min-height: 460px; }
+    #panel { width: 100%; height: auto; }
+    .tag { display: none !important; }
+  }
+</style>
+<link rel="stylesheet" href="../shared/hud-shell.css?v=5">
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+    <div id="gl-wrap">
+      <canvas id="glcanvas" aria-label="ECR-MCU MEKF BMI088 实测姿态三维推演"></canvas>
+      <div class="scene-hud-top">
+        <div class="scene-title-block">
+          ECR-MCU 6 状态误差状态 MEKF 实测推演
+          <small>名义状态 q（Hamilton [w,x,y,z]）与机体系零偏 bias · 单位四元数右乘预测</small>
+        </div>
+        <div class="event-badges">
+          <span class="badge ok" id="badge-accel">重力接受</span>
+          <span class="badge" id="badge-zaru">静止 ZARU: 待机</span>
+          <span class="badge" id="badge-nis">NIS: --</span>
+        </div>
+      </div>
+      <div class="tag x" id="body-x-tag">X_b</div>
+      <div class="tag y" id="body-y-tag">Y_b</div>
+      <div class="tag z" id="body-z-tag">Z_b</div>
+      <div class="tag acc" id="acc-vec-tag">R(q)a/‖a‖ 实测比力</div>
+      <div class="tag grav" id="grav-vec-tag">+Z_w 理论重力</div>
+      <div id="scene-hint">拖拽旋转视角 · 滚轮缩放 · 下方曲线支持点击/拖拽跳转时刻</div>
+    </div>
+    <div id="charts-wrap">
+      <canvas id="charts-canvas" aria-label="MEKF 欧拉角、协方差标准差与 NIS 曲线"></canvas>
+    </div>
+  </div>
+
+  <aside id="panel">
+    <h1>MEKF 实测回放</h1>
+    <p class="subtitle">ECR-MCU mekf_fliter.c · BMI088 原始数据</p>
+    <div class="hud-tab-pane" data-tab="control">
+      <div class="section">选择实采 CSV 数据集</div>
+      <div class="dataset-grid">
+        <button type="button" class="ds-btn active" data-csv="../bmi088_ins_20261213_011708.csv">绕 X 轴 −90°<small>011708</small></button>
+        <button type="button" class="ds-btn" data-csv="../bmi088_ins_20261213_011729.csv">绕 Y 轴 −90°<small>011729</small></button>
+        <button type="button" class="ds-btn" data-csv="../bmi088_ins_20261213_011746.csv">绕 Z 轴 −90°<small>011746</small></button>
+      </div>
+
+      <div class="slider-head"><span id="time-label">t = 0.000 s / 0.000 s</span><output id="frame-label">0 / 0</output></div>
+      <input id="frame-slider" type="range" min="0" max="100" value="0" step="1" aria-label="回放时间帧">
+      <div class="actions">
+        <button type="button" class="ctrl primary" id="btn-play">播放回放</button>
+        <button type="button" class="ctrl" id="btn-reset">回到起点</button>
+        <button type="button" class="ctrl speed active" data-speed="1">1x</button>
+        <button type="button" class="ctrl speed" data-speed="0.5">0.5x</button>
+        <button type="button" class="ctrl speed" data-speed="0.25">0.25x</button>
+      </div>
+
+      <div class="section">卡尔曼权重调节（Q / R 调参）</div>
+      <div class="dataset-grid" style="margin-bottom:6px">
+        <button type="button" class="ds-btn active" id="preset-default" data-preset="default">ECR 默认<small>均衡标准</small></button>
+        <button type="button" class="ds-btn" id="preset-gyro" data-preset="gyro">偏信陀螺<small>抗甩动</small></button>
+        <button type="button" class="ds-btn" id="preset-accel" data-preset="accel">偏信重力<small>快收敛</small></button>
+      </div>
+      <div class="slider-head"><span>过程噪声 Q · gyro_noise</span><output id="val-cfg-gyro">0.0030</output></div>
+      <input id="cfg-gyro" type="range" min="0.0005" max="0.0300" value="0.0030" step="0.0005" aria-label="陀螺过程噪声标准差">
+      <div class="slider-head"><span>观测噪声 R · accel_noise</span><output id="val-cfg-accel">0.035</output></div>
+      <input id="cfg-accel" type="range" min="0.005" max="0.200" value="0.035" step="0.005" aria-label="加速度观测噪声标准差">
+      <div class="slider-head"><span>动态放大尺度 · accel_adapt</span><output id="val-cfg-adapt">0.30</output></div>
+      <input id="cfg-adapt" type="range" min="0.05" max="2.00" value="0.30" step="0.05" aria-label="模长偏差自适应放大尺度">
+      <div class="slider-head"><span>重力卡方门限 · NIS limit</span><output id="val-cfg-nis">9.21</output></div>
+      <input id="cfg-nis" type="range" min="2.0" max="50.0" value="9.21" step="0.5" aria-label="重力二维 NIS 门限">
+      <div class="cov-caption" style="margin:2px 0 8px">增益 K 由 Q / R 比值决定：增大 Q 或减小 R → 更信重力（收敛快、方差小）；减小 Q 或增大 R → 更信陀螺（抗加速抖动）。</div>
+
+      <div class="section">当前帧推算状态</div>
+      <div class="readout" aria-live="polite">
+        <div class="readout-row"><span>四元数 q</span><strong id="val-q">--</strong></div>
+        <div class="readout-row"><span>MEKF 欧拉角</span><strong id="val-euler">--</strong></div>
+        <div class="readout-row"><span>CSV 原欧拉角</span><strong id="val-csv-euler">--</strong></div>
+        <div class="readout-row"><span>零偏 bias</span><strong id="val-bias">--</strong></div>
+        <div class="readout-row"><span>比力模长 ‖a‖</span><strong id="val-acc">--</strong></div>
+        <div class="readout-row"><span>重力 NIS / R_a</span><strong id="val-nis">--</strong></div>
+        <div class="readout-row"><span>累计统计</span><strong id="val-counts">--</strong></div>
+      </div>
+
+      <div class="section">6×6 协方差矩阵 P（误差 [δθ, δb]）</div>
+      <div class="cov-legend">
+        <span>小 / 收敛</span>
+        <div class="cov-legend-bar" aria-hidden="true"></div>
+        <span>大 / 不确定</span>
+      </div>
+      <div class="cov-wrap"><div class="cov-grid" id="cov-grid"></div></div>
+      <div class="cov-inspect" id="cov-inspect">悬停或点击任意单元格查看该元素物理含义与归一化相关系数 ρ。</div>
+      <div class="cov-caption">
+        <div><b>左上 3×3（P_θθ）：</b>对角线为姿态误差方差（<code>rad²</code>，<code>θx/θy</code> 受重力约束变绿，<code>θz</code> 不可观偏红）；非对角线为三轴姿态误差耦合。</div>
+        <div><b>右下 3×3（P_bb）：</b>对角线为陀螺零偏误差方差（<code>(rad/s)²</code>），静止触发 ZARU 时逐步变绿收敛。</div>
+        <div><b>右上 / 左下 3×3（P_θb / P_bθ）：</b>姿态与零偏互协方差（对称），使重力修正倾角时能顺带反向拉准对应陀螺零偏。</div>
+      </div>
+    </div>
+
+    <div class="hud-tab-pane" data-tab="theory">
+      <p class="definition">本页将三份 BMI088 实采数据（~400 Hz）送入按 <strong>ECR-MCU/component/ahrs/mekf/mekf_fliter.c</strong> 逐行移植的 6 状态乘法误差状态 MEKF，完整重放预测、重力 NIS 门限修正、ZARU 零偏学习与协方差演进。</p>
+
+      <div class="formula"><b>0. MEKF 相比加法 EKF 的改进（为什么用罗德里格斯公式）</b><br>
+        普通加法 EKF 把四元数直接当 4 维线性向量做 <code>q ← q + Ky</code> 更新，会把 <code>q</code> 推出单位超球面 <code>S³</code>（破坏 <code>‖q‖ = 1</code>），且 4 个分量只有 3 个自由度，导致 <code>4×4</code> 姿态协方差矩阵奇异。<br>
+        MEKF 改为<strong>名义状态与误差状态分离</strong>：名义姿态 <code>q</code> 留在单位超球面 <code>S³</code>，3 维小旋转误差 <code>δθ</code> 与 3 维零偏误差 <code>δb</code> 留在局部切空间 <code>ℝ⁶</code>，协方差是紧致非奇异的 <code>6×6</code> 矩阵 <code>P</code>。预测步 <code>q ← q ⊗ Exp(v)</code> 与校正注入都通过<strong>指数映射 / 罗德里格斯公式</strong> <code>Exp([v]×) = I + sinθ[u]× + (1−cosθ)[u]×²</code> 把小矢量严格映回三维旋转群，天然保证正交与单位长度；再由罗德里格斯公式求导得到 <code>SO(3)</code> <b>右雅可比</b> <code>Jr(v) = I − ((1−cosθ)/θ²)[v]× + ((θ−sinθ)/θ³)[v]×²</code>，用于零偏传播 <code>B = −Δt·R·Jr(v)</code> 与注入后的切空间协方差重置 <code>P ← Jrᵀ P Jr</code>。
+      </div>
+
+      <div class="formula"><b>1. 卡尔曼预测步（陀螺仪高频积分 · 两条预测方程）</b><br>
+        ① <b>名义状态预测：</b><code>v = (ω − b)Δt</code>，<code>q⁻ = q ⊗ Exp(v)</code>，<code>b⁻ = b</code><br>
+        ② <b>先验协方差预测：</b><code>P⁻ = Φ P Φᵀ + Q_d</code><br>
+        其中误差转移矩阵 <code>Φ = [I, B; 0, I]</code>，<code>B = −Δt · R(q⁻) · Jr(v)</code>；过程噪声矩阵 <code>Q_d</code> 在对角线叠加陀螺白噪声 <code>σ_g²Δt</code>，并用两节点 Simpson 积分将零偏随机游走 <code>σ_b²Δt</code> 耦合到 <code>P_θθ</code> 与互协方差 <code>P_θb</code>。陀螺仪响应快，但积分过程会让姿态方差 <code>P⁻</code> 随时间逐步膨胀。
+      </div>
+
+      <div class="formula"><b>2. 卡尔曼更新步（加速度计观测 · 三条更新方程 + 重置）</b><br>
+        先把预测重力 <code>g_pred = R(q⁻)ᵀ [0, 0, 1]ᵀ</code> 与实测单位比力 <code>z = a/‖a‖</code> 的差值投影到 <code>g_pred</code> 的二维正交切基 <code>[t₁, t₂]</code>，构成二维新息 <code>y = [t₁·(z−g_pred), t₂·(z−g_pred)]ᵀ</code> 及 <code>2×6</code> 观测矩阵 <code>H</code>。<br>
+        ③ <b>新息协方差与卡尔曼增益：</b><code>S = H P⁻ Hᵀ + R_a</code>，<code>K = P⁻ Hᵀ S⁻¹</code>（经 Cholesky 求解后，将 <code>K</code> 在不可观偏航轴 <code>+Z_w</code> 及对应机体系重力轴上的分量投影清零）<br>
+        ④ <b>状态误差融合注入：</b><code>δx = [δθ, δb]ᵀ = K y</code> → 姿态乘法修正 <code>q⁺ = q⁻ ⊗ Exp(R(q⁻)ᵀ δθ)</code>，零偏加法修正 <code>b⁺ = b⁻ + δb</code><br>
+        ⑤ <b>Joseph 协方差更新与切空间重置：</b><code>P_tmp = (I − K H) P⁻ (I − K H)ᵀ + K R_a Kᵀ</code>，再通过 <code>P⁺ = G P_tmp Gᵀ</code>（<code>G = diag(Jr(δθ)ᵀ, I)</code>）把协方差转回 <code>q⁺</code> 所在的新切空间。
+      </div>
+
+      <div class="formula"><b>3. 陀螺仪与加速度计怎样互补融合（权重 K 与 NIS 卡方拒止）</b><br>
+        卡尔曼增益 <code>K = P⁻ Hᵀ (H P⁻ Hᵀ + R_a)⁻¹</code> 实质上是“信任陀螺还是信任重力”的动态权重分配：<br>
+        • <b>平稳段：</b><code>‖a‖ ≈ g</code> 时自适应观测方差 <code>R_a = σ_a² (1 + ((‖a‖ − g)/0.3)²)</code> 很小，且马氏距离平方 <code>NIS = yᵀ S⁻¹ y ≤ 9.21</code>（二维 99% 卡方分布上限 <code>χ²₀.₉₉(2)</code>）。此时 <code>K</code> 较大，把陀螺积分累积的倾角漂移拉回重力方向，并借由互协方差 <code>P_θb</code> 顺带反推并修正水平陀螺零偏。<br>
+        • <b>加减速/甩动干扰：</b>外加线加速度会抬高 <code>R_a</code> 以自动压低增益 <code>K</code>；一旦超出 <code>|‖a‖−g| &gt; 1.5</code> 或 <code>NIS &gt; 9.21</code>（无外力时越线概率 &lt; 1%），该拍观测被直接拒止（相当于 <code>K = 0</code>），完全信任陀螺积分以防带偏倾角。<br>
+        • <b>偏航不可观：</b>绕 <code>+Z_w</code> 转偏航不改变重力投影（<code>H</code> 第 3 列及增益投影恒零），因此俯仰/横滚标准差 <code>σ_θx / σ_θy</code> 从 <code>20.05°</code> 收敛到 <code>0.14°</code>，偏航 <code>σ_θz</code> 保持在 <code>~20.05°</code>。<br>
+        • <b>如何调参：</b>在左侧「控制与遥测」中拖动 <code>gyro_noise</code>（过程噪声 Q）、<code>accel_noise</code>（基础观测噪声 R）、<code>accel_adapt</code>（加速时放大 R 的灵敏度）与 <code>NIS limit</code>，即可实时重算整段轨迹，观察收敛速度与抗扰动权衡。
+      </div>
+
+      <div class="formula"><b>4. 静止 ZARU 零角速更新（仅修正零偏）</b><br>
+        当模长与角速度持续满足静止门限满 <code>0.5 s</code>，对窗口内全部 <code>gyro·dt</code> 做时间加权平均（避免单帧抽取混叠周期噪声），令 <code>H = [0, I₃]</code>、三维卡方门限 <code>χ²₀.₉₉(3) = 11.345</code>，仅更新 <code>bias</code> 与右下块零偏协方差，不回溯修改四元数。
+      </div>
+
+      <div class="section">图例与颜色说明</div>
+      <div class="legend">
+        <div><span class="dot" style="background:#ef8580"></span>红 / 绿 / 蓝：机体系 X_b / Y_b / Z_b（以及欧拉角 roll / pitch / yaw）</div>
+        <div><span class="dot" style="background:#ffc278"></span>橙色向量：世界系下的实测单位比力 R(q)a/‖a‖（摆动偏离 +Z_w 时触发拒绝）</div>
+        <div><span class="dot" style="background:#7ae2e6"></span>青色向量：固定参考坐标系 +Z_w 理论重力方向</div>
+      </div>
+    </div>
+  </aside>
+</div>
+<script src="../rotation_vector/mat4.js"></script>
+<script src="../rotation_vector/geometry.js"></script>
+<script src="../shared/webgl-kit.js?v=5"></script>
+<script src="../shared/models.js?v=5"></script>
+<script src="../shared/hud-shell.js?v=5"></script>
+<script src="mekf.js?v=2"></script>
+<script src="main.js?v=3"></script>
+</body>
+</html>

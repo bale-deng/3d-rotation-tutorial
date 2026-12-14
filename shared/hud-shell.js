@@ -14,6 +14,7 @@ window.RMViewport = (() => {
     { path: '../unit_quaternion/', key: 'unit_quaternion', number: '05', short: '四元数', title: '单位四元数', subtitle: 'S³、半角编码与双覆盖' },
     { path: '../euler_angles/', key: 'euler_angles', number: '06', short: '欧拉角', title: '欧拉角与万向锁', subtitle: '内禀 Z–Y′–X″ 与奇异性退化' },
     { path: '../intrinsic_extrinsic/', key: 'intrinsic_extrinsic', number: '07', short: '内旋外旋', title: '内旋与外旋', subtitle: '随动自身轴与固定世界轴对照' },
+    { path: '../mekf_replay/', key: 'mekf_replay', number: '08', short: 'MEKF回放', title: 'MEKF 实测回放', subtitle: 'BMI088 实采与 6×6 协方差演进' },
   ];
 
   let cameraController = null;

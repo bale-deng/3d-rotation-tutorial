@@ -11,6 +11,7 @@
     { path: 'unit_quaternion/', key: 'unit_quaternion', number: '05', title: '单位四元数', subtitle: 'S³、双覆盖与姿态旋转' },
     { path: 'euler_angles/', key: 'euler_angles', number: '06', title: '欧拉角与万向锁', subtitle: '旋转次序、奇异点与速率放大' },
     { path: 'intrinsic_extrinsic/', key: 'intrinsic_extrinsic', number: '07', title: '内旋与外旋', subtitle: '随动自身轴与固定世界轴对照' },
+    { path: 'mekf_replay/', key: 'mekf_replay', number: '08', title: 'MEKF 实测回放', subtitle: 'BMI088 实采与 6×6 协方差演进' },
   ];
   const pathname = window.location.pathname.replace(/\/index\.html$/, '/');
   const currentIndex = pages.findIndex(page => page.key !== 'home' && pathname.includes(`/${page.key}/`));
