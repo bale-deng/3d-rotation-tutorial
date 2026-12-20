@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MEKF 实测回放 · ECR-MCU</title>
+<title>MEKF 姿态解算回放 · WebGL 演示</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; background: #0d0f14; color: #e9f0eb;
@@ -163,11 +163,11 @@
 <div id="app">
   <div id="scene">
     <div id="gl-wrap">
-      <canvas id="glcanvas" aria-label="ECR-MCU MEKF BMI088 实测姿态三维推演"></canvas>
+      <canvas id="glcanvas" aria-label="六轴 IMU MEKF 姿态融合三维推演"></canvas>
       <div class="scene-hud-top">
         <div class="scene-title-block">
-          ECR-MCU 6 状态误差状态 MEKF 实测推演
-          <small>名义状态 q（Hamilton [w,x,y,z]）与机体系零偏 bias · 单位四元数右乘预测</small>
+          六轴 IMU 姿态融合回放（MEKF）
+          <small>四元数误差滤波 · 陀螺高频预测与重力观测修正</small>
         </div>
         <div class="event-badges">
           <span class="badge ok" id="badge-accel">重力接受</span>
@@ -189,13 +189,13 @@
 
   <aside id="panel">
     <h1>MEKF 实测回放</h1>
-    <p class="subtitle">ECR-MCU mekf_fliter.c · BMI088 原始数据</p>
+    <p class="subtitle">Multiplicative Error-State Kalman Filter · IMU 实采回放</p>
     <div class="hud-tab-pane" data-tab="control">
       <div class="section">选择实采 CSV 数据集</div>
       <div class="dataset-grid">
-        <button type="button" class="ds-btn active" data-csv="../bmi088_ins_20261213_011708.csv">绕 X 轴 −90°<small>011708</small></button>
-        <button type="button" class="ds-btn" data-csv="../bmi088_ins_20261213_011729.csv">绕 Y 轴 −90°<small>011729</small></button>
-        <button type="button" class="ds-btn" data-csv="../bmi088_ins_20261213_011746.csv">绕 Z 轴 −90°<small>011746</small></button>
+        <button type="button" class="ds-btn active" data-csv="../bmi088_ins_20261213_011708.csv">绕 X 轴 −90°<small>实采样本 1</small></button>
+        <button type="button" class="ds-btn" data-csv="../bmi088_ins_20261213_011729.csv">绕 Y 轴 −90°<small>实采样本 2</small></button>
+        <button type="button" class="ds-btn" data-csv="../bmi088_ins_20261213_011746.csv">绕 Z 轴 −90°<small>实采样本 3</small></button>
       </div>
 
       <div class="slider-head"><span id="time-label">t = 0.000 s / 0.000 s</span><output id="frame-label">0 / 0</output></div>
@@ -210,8 +210,8 @@
 
       <div class="section">卡尔曼权重调节（Q / R 调参）</div>
       <div class="dataset-grid" style="margin-bottom:6px">
-        <button type="button" class="ds-btn active" id="preset-default" data-preset="default">ECR 默认<small>均衡标准</small></button>
-        <button type="button" class="ds-btn" id="preset-gyro" data-preset="gyro">偏信陀螺<small>抗甩动</small></button>
+        <button type="button" class="ds-btn active" id="preset-default" data-preset="default">默认均衡<small>常规权重</small></button>
+        <button type="button" class="ds-btn" id="preset-gyro" data-preset="gyro">偏信陀螺<small>抗加减速</small></button>
         <button type="button" class="ds-btn" id="preset-accel" data-preset="accel">偏信重力<small>快收敛</small></button>
       </div>
       <div class="slider-head"><span>过程噪声 Q · gyro_noise</span><output id="val-cfg-gyro">0.0030</output></div>
@@ -251,36 +251,29 @@
     </div>
 
     <div class="hud-tab-pane" data-tab="theory">
-      <p class="definition">本页将三份 BMI088 实采数据（~400 Hz）送入按 <strong>ECR-MCU/component/ahrs/mekf/mekf_fliter.c</strong> 逐行移植的 6 状态乘法误差状态 MEKF，完整重放预测、重力 NIS 门限修正、ZARU 零偏学习与协方差演进。</p>
+      <p class="definition">陀螺仪跟得快，但角速度积分久了会越漂越远；加速度计在静止时能指出竖直方向，一遇加减速或晃动又会混进外力。六轴 MEKF 干的事情很简单：平时由陀螺仪带着姿态往前走，趁运动平稳时借重力把飘偏的倾角拉回来，顺带慢慢算出陀螺零偏。本页把三份实采数据放进这个流程里逐帧重放。</p>
 
-      <div class="formula"><b>0. MEKF 相比加法 EKF 的改进（为什么用罗德里格斯公式）</b><br>
-        普通加法 EKF 把四元数直接当 4 维线性向量做 <code>q ← q + Ky</code> 更新，会把 <code>q</code> 推出单位超球面 <code>S³</code>（破坏 <code>‖q‖ = 1</code>），且 4 个分量只有 3 个自由度，导致 <code>4×4</code> 姿态协方差矩阵奇异。<br>
-        MEKF 改为<strong>名义状态与误差状态分离</strong>：名义姿态 <code>q</code> 留在单位超球面 <code>S³</code>，3 维小旋转误差 <code>δθ</code> 与 3 维零偏误差 <code>δb</code> 留在局部切空间 <code>ℝ⁶</code>，协方差是紧致非奇异的 <code>6×6</code> 矩阵 <code>P</code>。预测步 <code>q ← q ⊗ Exp(v)</code> 与校正注入都通过<strong>指数映射 / 罗德里格斯公式</strong> <code>Exp([v]×) = I + sinθ[u]× + (1−cosθ)[u]×²</code> 把小矢量严格映回三维旋转群，天然保证正交与单位长度；再由罗德里格斯公式求导得到 <code>SO(3)</code> <b>右雅可比</b> <code>Jr(v) = I − ((1−cosθ)/θ²)[v]× + ((θ−sinθ)/θ³)[v]×²</code>，用于零偏传播 <code>B = −Δt·R·Jr(v)</code> 与注入后的切空间协方差重置 <code>P ← Jrᵀ P Jr</code>。
+      <div class="formula"><b>1. 为什么用 MEKF，不用普通加法 EKF</b><br>
+        普通加法 EKF 若直接拿四元数做 <code>q ← q + K·y</code>，加完往往不再满足单位长度 <code>‖q‖ = 1</code>；况且三维姿态只有三个自由度，硬塞四个分量去算 <code>4×4</code> 协方差，矩阵本身就多余且容易病态。<br>
+        MEKF 把“当前姿态”和“小误差”分开存放：姿态 <code>q</code> 留在单位四元数里，滤波只估 3 个角度误差 <code>δθ</code> 和 3 个零偏误差 <code>δb</code>，协方差是一个 <code>6×6</code> 矩阵 <code>P</code>。每算出一点小旋转 <code>v</code>，都靠指数映射（即罗德里格斯公式 <code>Exp([v]×) = I + sinθ[u]× + (1−cosθ)[u]×²</code>）折成合法旋转再乘回 <code>q</code> 上，从而始终维持单位长度；再用它的导数 <code>Jr</code> 把协方差顺势过渡到新姿态对应的坐标里。
       </div>
 
-      <div class="formula"><b>1. 卡尔曼预测步（陀螺仪高频积分 · 两条预测方程）</b><br>
-        ① <b>名义状态预测：</b><code>v = (ω − b)Δt</code>，<code>q⁻ = q ⊗ Exp(v)</code>，<code>b⁻ = b</code><br>
-        ② <b>先验协方差预测：</b><code>P⁻ = Φ P Φᵀ + Q_d</code><br>
-        其中误差转移矩阵 <code>Φ = [I, B; 0, I]</code>，<code>B = −Δt · R(q⁻) · Jr(v)</code>；过程噪声矩阵 <code>Q_d</code> 在对角线叠加陀螺白噪声 <code>σ_g²Δt</code>，并用两节点 Simpson 积分将零偏随机游走 <code>σ_b²Δt</code> 耦合到 <code>P_θθ</code> 与互协方差 <code>P_θb</code>。陀螺仪响应快，但积分过程会让姿态方差 <code>P⁻</code> 随时间逐步膨胀。
+      <div class="formula"><b>2. 预测与更新的五步循环</b><br>
+        ① <b>姿态预测：</b>扣掉估计的零偏后对角速度积分：<code>v = (ω − b)Δt</code>，<code>q⁻ = q ⊗ Exp(v)</code>，<code>b⁻ = b</code>。<br>
+        ② <b>协方差预测：</b><code>P⁻ = Φ P Φᵀ + Q</code>。其中 <code>Φ = [I, B; 0, I]</code>（<code>B = −Δt·R(q⁻)·Jr(v)</code>）把零偏误差传进姿态误差，<code>Q</code> 记入陀螺噪声和零偏漂移。单靠积分走下去，<code>P⁻</code> 会慢慢变大。<br>
+        ③ <b>算差值与权重：</b>比较实测重力方向 <code>z = a/‖a‖</code> 和预测重力方向 <code>h(q⁻)</code> 得到二维残差 <code>y = z − h(q⁻)</code>，再算 <code>S = H P⁻ Hᵀ + R</code> 与增益 <code>K = P⁻ Hᵀ S⁻¹</code>。<code>K</code> 越大，说明这一拍越信任加速度计。<br>
+        ④ <b>融合修正：</b><code>[δθ, δb]ᵀ = K·y</code>。姿态按乘法把小误差并回去：<code>q⁺ = q⁻ ⊗ Exp(R(q⁻)ᵀ δθ)</code>；零偏直接相加：<code>b⁺ = b⁻ + δb</code>。<br>
+        ⑤ <b>收紧协方差：</b>用本次观测的信息压低 <code>P</code> 得到 <code>P⁺</code>，并经 <code>Jrᵀ</code> 转回 <code>q⁺</code> 所在的新误差坐标，准备下一拍循环。
       </div>
 
-      <div class="formula"><b>2. 卡尔曼更新步（加速度计观测 · 三条更新方程 + 重置）</b><br>
-        先把预测重力 <code>g_pred = R(q⁻)ᵀ [0, 0, 1]ᵀ</code> 与实测单位比力 <code>z = a/‖a‖</code> 的差值投影到 <code>g_pred</code> 的二维正交切基 <code>[t₁, t₂]</code>，构成二维新息 <code>y = [t₁·(z−g_pred), t₂·(z−g_pred)]ᵀ</code> 及 <code>2×6</code> 观测矩阵 <code>H</code>。<br>
-        ③ <b>新息协方差与卡尔曼增益：</b><code>S = H P⁻ Hᵀ + R_a</code>，<code>K = P⁻ Hᵀ S⁻¹</code>（经 Cholesky 求解后，将 <code>K</code> 在不可观偏航轴 <code>+Z_w</code> 及对应机体系重力轴上的分量投影清零）<br>
-        ④ <b>状态误差融合注入：</b><code>δx = [δθ, δb]ᵀ = K y</code> → 姿态乘法修正 <code>q⁺ = q⁻ ⊗ Exp(R(q⁻)ᵀ δθ)</code>，零偏加法修正 <code>b⁺ = b⁻ + δb</code><br>
-        ⑤ <b>Joseph 协方差更新与切空间重置：</b><code>P_tmp = (I − K H) P⁻ (I − K H)ᵀ + K R_a Kᵀ</code>，再通过 <code>P⁺ = G P_tmp Gᵀ</code>（<code>G = diag(Jr(δθ)ᵀ, I)</code>）把协方差转回 <code>q⁺</code> 所在的新切空间。
+      <div class="formula"><b>3. 异常拒止（NIS）、静止校零（ZARU）与偏航为何不变绿</b><br>
+        • <b>NIS 异常门限：</b>把残差按当前误差尺度归一化，算成一个无量纲分数 <code>NIS = yᵀ S⁻¹ y</code>。只受重力且噪声正常时，这个数很少超过 <code>9.21</code>（二维 99% 置信线）；一旦甩动或急加减速让它越线（或 <code>‖a‖</code> 偏离 <code>g</code> 太多），当拍直接跳过重力修正，只信陀螺积分。<br>
+        • <b>ZARU 静止校零：</b>加速度模长贴近 <code>g</code> 且角速度很小、持续满半秒后，对窗口内的陀螺读数取平均，拿它当作零偏观测去修正 <code>b</code> 与 <code>P_bb</code>；这一步只修零偏，不回头改动已经算好的姿态。<br>
+        • <b>偏航为什么不变绿：</b>不管水平面内原地转多少度，重力方向永远竖直朝下。加速度计分辨不出偏航变化，因此 <code>θx / θy</code> 会逐步压低变绿，而 <code>θz</code> 的方差会一直偏红。
       </div>
 
-      <div class="formula"><b>3. 陀螺仪与加速度计怎样互补融合（权重 K 与 NIS 卡方拒止）</b><br>
-        卡尔曼增益 <code>K = P⁻ Hᵀ (H P⁻ Hᵀ + R_a)⁻¹</code> 实质上是“信任陀螺还是信任重力”的动态权重分配：<br>
-        • <b>平稳段：</b><code>‖a‖ ≈ g</code> 时自适应观测方差 <code>R_a = σ_a² (1 + ((‖a‖ − g)/0.3)²)</code> 很小，且马氏距离平方 <code>NIS = yᵀ S⁻¹ y ≤ 9.21</code>（二维 99% 卡方分布上限 <code>χ²₀.₉₉(2)</code>）。此时 <code>K</code> 较大，把陀螺积分累积的倾角漂移拉回重力方向，并借由互协方差 <code>P_θb</code> 顺带反推并修正水平陀螺零偏。<br>
-        • <b>加减速/甩动干扰：</b>外加线加速度会抬高 <code>R_a</code> 以自动压低增益 <code>K</code>；一旦超出 <code>|‖a‖−g| &gt; 1.5</code> 或 <code>NIS &gt; 9.21</code>（无外力时越线概率 &lt; 1%），该拍观测被直接拒止（相当于 <code>K = 0</code>），完全信任陀螺积分以防带偏倾角。<br>
-        • <b>偏航不可观：</b>绕 <code>+Z_w</code> 转偏航不改变重力投影（<code>H</code> 第 3 列及增益投影恒零），因此俯仰/横滚标准差 <code>σ_θx / σ_θy</code> 从 <code>20.05°</code> 收敛到 <code>0.14°</code>，偏航 <code>σ_θz</code> 保持在 <code>~20.05°</code>。<br>
-        • <b>如何调参：</b>在左侧「控制与遥测」中拖动 <code>gyro_noise</code>（过程噪声 Q）、<code>accel_noise</code>（基础观测噪声 R）、<code>accel_adapt</code>（加速时放大 R 的灵敏度）与 <code>NIS limit</code>，即可实时重算整段轨迹，观察收敛速度与抗扰动权衡。
-      </div>
-
-      <div class="formula"><b>4. 静止 ZARU 零角速更新（仅修正零偏）</b><br>
-        当模长与角速度持续满足静止门限满 <code>0.5 s</code>，对窗口内全部 <code>gyro·dt</code> 做时间加权平均（避免单帧抽取混叠周期噪声），令 <code>H = [0, I₃]</code>、三维卡方门限 <code>χ²₀.₉₉(3) = 11.345</code>，仅更新 <code>bias</code> 与右下块零偏协方差，不回溯修改四元数。
+      <div class="formula"><b>4. 权重怎么调</b><br>
+        增益 <code>K</code> 主要看过程噪声 <code>Q</code>（<code>gyro_noise</code>）与观测噪声 <code>R</code>（<code>accel_noise</code>）的比例：增大 <code>Q</code> 或减小 <code>R</code>，滤波器更信重力、倾角拉回更快；反过来则更信陀螺、更能扛住加减速抖动。<code>accel_adapt</code> 控制偏离 <code>g</code> 时放大 <code>R</code> 的力度，<code>NIS limit</code> 直接决定上面那条红虚线卡得多严。
       </div>
 
       <div class="section">图例与颜色说明</div>
@@ -298,6 +291,6 @@
 <script src="../shared/models.js?v=5"></script>
 <script src="../shared/hud-shell.js?v=5"></script>
 <script src="mekf.js?v=2"></script>
-<script src="main.js?v=3"></script>
+<script src="main.js?v=4"></script>
 </body>
 </html>

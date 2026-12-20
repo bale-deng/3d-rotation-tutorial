@@ -335,7 +335,7 @@
     if (r === c) {
       const std = Math.sqrt(Math.max(0, val));
       const extra = r < 3
-        ? `标准差 ${(std * RAD2DEG).toFixed(3)}°${r === 2 ? '（重力无法观测偏航，方差保持高值）' : '（受重力观测约束显著收敛）'}`
+        ? `标准差 ${(std * RAD2DEG).toFixed(3)}°${r === 2 ? '（重力无法观测偏航，方差保持高值）' : '（受重力约束逐步收敛）'}`
         : `标准差 ${std.toExponential(2)} rad/s（静止触发 ZARU 时持续收敛）`;
       covInspect.innerHTML = `<b>P[${covLabels[r]}, ${covLabels[c]}] = ${val.toExponential(2)} ${unit}</b><br>${covFullNames[r]}方差，${extra}`;
       return;
